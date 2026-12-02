@@ -5,6 +5,8 @@ template:
   math-rendering: katex
   bslib:
     primary: "#1b6e73"
+  includes:
+    in_header: <script data-goatcounter="https://marcuslopes.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 
 development:
   mode: auto
