@@ -65,6 +65,15 @@
 #' message says so once and names the covariate, and [predict_realloc()] with
 #' `by` gives the effect within each level.
 #'
+#' Each panel is a `ggplot` object, so its labels and layout can be changed
+#' after the plot is returned. A long part name or legend title can run past
+#' the edge of a small figure. Shorter corner names
+#' (`ggplot2::labs(x = , y = , z = )`) and a legend below the triangle
+#' (`ggplot2::theme(legend.position = "bottom")`) keep them inside. The legend
+#' title is changed with
+#' `ggplot2::guides(fill = ggplot2::guide_colourbar(title = ))`;
+#' `labs(fill = )` leaves it unchanged.
+#'
 #' @param x A `comp_iv` object from [comp_iv()].
 #' @param scale Effect scale of the surface: `"relative"` (default) for the
 #'   effect versus the reference composition, or `"absolute"` for the predicted
@@ -101,13 +110,18 @@
 #' cd <- declare_composition(timeuse, c("MVPA", "LPA", "SB", "SPT"),
 #'                           closure = 1440)
 #' m <- comp_iv(cd, outcome = "obesity", model = "glm", family = "binomial")
-#' plot(m)                     # odds ratio versus the reference composition
+#' p <- plot(m)                # odds ratio versus the reference composition
 #' plot(m, scale = "absolute") # predicted probability
 #' plot(m, smooth = TRUE)      # a quadratic surface through the tiles
 #' if (requireNamespace("ordinal", quietly = TRUE)) {
 #'   ord <- comp_iv(cd, outcome = "grade", model = "clm")
 #'   plot(ord)                 # cumulative odds ratio
 #' }
+#' # One panel with shorter corner names, the legend below and a new legend title
+#' p[["MVPA.LPA.SB"]] +
+#'   ggplot2::labs(x = "MVPA", y = "LPA", z = "SB") +
+#'   ggplot2::theme(legend.position = "bottom") +
+#'   ggplot2::guides(fill = ggplot2::guide_colourbar(title = "Odds ratio"))
 #' }
 #'
 #' @seealso [comp_iv()] to fit the model; [summary.comp_iv()] for the effect

@@ -29,11 +29,12 @@
 #' @return A named list of [gt::gt()] tables, one per table the summary carries,
 #'   with no entry for a table it lacks.
 #'   \describe{
-#'     \item{`summary_compD`}{`desc` (each part's arithmetic Mean \eqn{\pm} SD
-#'       of the original data, before zero imputation and closure, alongside
-#'       its geometric mean on the closed composition and, when the composition
-#'       is not already closed to proportions or percentages, its share of the
-#'       total; each column header names its scale) and `var_matrix`.}
+#'     \item{`summary_compD`}{`desc` and `var_matrix`. `desc` holds each part's
+#'       arithmetic Mean \eqn{\pm} SD of the original data (before zero
+#'       imputation and closure) and its geometric mean on the closed
+#'       composition, with each column header naming its scale. When the
+#'       composition is not already closed to proportions or percentages,
+#'       `desc` also holds each part's share of the total.}
 #'     \item{`summary_comp_iv`}{`effects` (the omnibus composition row followed
 #'       by one "part vs remaining" row per part, with the effect, its
 #'       confidence interval and p-value; a per-category model adds an Outcome

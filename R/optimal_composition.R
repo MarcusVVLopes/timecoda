@@ -11,15 +11,17 @@
 #' `r lifecycle::badge("experimental")`
 #'
 #' Finds the compositions with the best predicted outcome for one [comp_iv()]
-#' fit, or one fit per outcome, among candidates on a grid in closure units (by
-#' default every 10 minutes of a 1,440-minute day) inside a feasible region of
-#' the sample's compositions. Each outcome's zone holds the candidates whose
+#' fit, or one fit per outcome. The candidates lie on a grid in closure units
+#' (by default every 10 minutes of a 1,440-minute day) inside a feasible region
+#' of the sample's compositions. Each outcome's zone holds the candidates whose
 #' prediction ranks in its best `1 - zone` share or meets a `threshold`, and
 #' the closed geometric mean of the zones' intersection is the optimal
-#' composition. The search method, its arguments and its defaults may change
-#' in a later release.
+#' composition.
 #'
 #' @details
+#' The search method, its arguments and its defaults may change in a later
+#' release.
+#'
 #' Every prediction comes from `emmeans`, on the reference grid
 #' [predict_realloc()] uses. With `type = "relative"` (default), a candidate's
 #' value is its contrast with `from` (by default the reference composition) on
@@ -1016,13 +1018,14 @@ tc_optimal_candidates <- function(row, comp_obs, given, coverage, sd, spacing,
 # Methods ---------------------------------------------------------------------
 
 #' @describeIn optimal_composition Prints a text report in sections. The report
-#'   gives the search's settings, each part's region limits, each zone's centre
-#'   and per-part range, and the gain from `from` to the zone centre. The limits
-#'   are the box's, or the candidates' range for another region, and a mark
-#'   shows a box limit that is the part's observed minimum or maximum. With
-#'   `by`, the limits, zones and gain are given for each level. A widened search
-#'   states how far its zones were widened, and `type = "absolute"` adds the
-#'   predicted outcome at each zone centre.
+#'   gives the search's settings (with the covariate values held by `at`), each
+#'   part's region limits, each zone's centre and per-part range, and the gain
+#'   from `from` to the zone centre. The limits are the box's, or the
+#'   candidates' range for another region, and a mark shows a box limit that is
+#'   the part's observed minimum or maximum. With `by`, the limits, zones and
+#'   gain are given for each level. A widened search states how far its zones
+#'   were widened, and `type = "absolute"` adds the predicted outcome at each
+#'   zone centre.
 #' @param x An `optimal_comp` object.
 #' @param ... Unused by [print()], present for S3 consistency. [plot()] takes
 #'   no further arguments, and one given there is an error.
@@ -1095,6 +1098,10 @@ print.optimal_comp <- function(x, ...) {
       "{glue::glue_collapse(labs, sep = ', ')} (total = {tc_with_units(x$total, x$units)})"
     ),
     Region = tc_optimal_regions[[x$region$name]]$label(x$region$parameters, x$sd),
+    `Held at` = if (!is.null(x$at)) {
+      values <- purrr::map_chr(x$at, function(v) glue::glue_collapse(format(v), sep = ", "))
+      glue::glue_collapse(glue::glue("{names(x$at)} = {values}"), sep = "; ")
+    },
     Grid = grid,
     Candidates = if (is.null(grid)) n_all,
     Scale = scale,
@@ -1276,8 +1283,8 @@ print.optimal_comp <- function(x, ...) {
 #'   outline, and a higher `resolution` computes more cells. A panel carries no
 #'   caption: the zone centre, the held covariates and the region's limits are
 #'   in [print()]. Returns the plot object (one plot, or a list named by
-#'   triplet), drawn as a side effect. An argument the method does not take is
-#'   an error.
+#'   triplet), drawn as a side effect. Its labels and legend can be changed as
+#'   for [plot.comp_iv()]. An argument the method does not take is an error.
 #' @param outcome The outcome whose surface is drawn; `NULL` (default) for the
 #'   first.
 #' @param level For a search with `by`, the level whose zone is drawn; `NULL`

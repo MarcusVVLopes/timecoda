@@ -72,6 +72,22 @@ test_that("a user-supplied dl overrides the derived default", {
   )))
 })
 
+test_that("an argument the imputation method does not take is an error, zeroes or not", {
+  expect_error(declare_composition(timeuse, parts, clossure = 1440),
+               "`clossure` is not an argument of `zCompositions::lrEM()`",
+               fixed = TRUE)
+  expect_error(comp_impute(timeuse, parts, method = "lrSVD", tol = 1, robb = TRUE),
+               "`tol` and `robb` are not arguments of `zCompositions::lrSVD()`",
+               fixed = TRUE)
+  # A real argument of the method still passes, with and without zeroes.
+  z <- timeuse
+  z$MVPA[1:5] <- 0
+  expect_no_error(comp_impute(timeuse, parts, max.iter = 50))
+  expect_no_error(comp_impute(z, parts, max.iter = 50))
+  # So does a name R's partial matching completes to one argument.
+  expect_no_error(comp_impute(z, parts, max.it = 50, tol = 1e-4))
+})
+
 test_that("comp_impute() rejects missing and negative values with a specific error", {
   d <- as.data.frame(timeuse[c("MVPA", "LPA", "SB", "SPT")])
   d_na <- d

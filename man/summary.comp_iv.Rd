@@ -48,11 +48,11 @@ share of the total variance, the intraclass correlation
 grouping terms \eqn{h}. A logit- or probit-link binomial \code{"glmer"} and
 an ordinal \code{"clmm"} give its latent-scale form, with \eqn{\pi^2/3}
 (logit) or 1 (probit) in place of \eqn{\sigma^2}. A \code{"coxme"} fit gives
-the median hazard ratio \eqn{\exp(\sqrt{2 v_g}\, \Phi^{-1}(0.75))}: the
-median, over pairs of clusters, of the hazard ratio between two
-individuals with identical covariates, one from each cluster, taken
-from the higher-risk cluster to the lower-risk one (Austin et al.
-2017). \code{measure} is \code{"not available"} and \code{value}
+the median hazard ratio \eqn{\exp(\sqrt{2 v_g}\, \Phi^{-1}(0.75))}
+(Austin et al. 2017). It is the median, over pairs of clusters, of the
+hazard ratio between two individuals with identical covariates, one
+from each cluster, taken from the higher-risk cluster to the lower-risk
+one. \code{measure} is \code{"not available"} and \code{value}
 \code{NA} for the other clustered engines, for a log-link binomial
 \code{"glmer"}, which has no latent-scale form, and for a \code{"glmer"} of any
 other family. \code{NULL} for a fit without a random term.}

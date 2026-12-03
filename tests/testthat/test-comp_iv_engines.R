@@ -139,6 +139,8 @@ test_that("a clustered mblogit keeps a bar term's random slope", {
   )
   expect_match(deparse(stats::getCall(all_slopes$model)$random),
                "ilr1 + ilr2 + ilr3", fixed = TRUE)
+  expect_no_warning(summary(slope))
+  expect_no_warning(summary(all_slopes))
 })
 
 test_that("a clustered mblogit refuses a misspelt group, a || term and two terms", {

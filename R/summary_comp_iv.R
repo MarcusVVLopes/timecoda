@@ -88,11 +88,11 @@
 #'       grouping terms \eqn{h}. A logit- or probit-link binomial `"glmer"` and
 #'       an ordinal `"clmm"` give its latent-scale form, with \eqn{\pi^2/3}
 #'       (logit) or 1 (probit) in place of \eqn{\sigma^2}. A `"coxme"` fit gives
-#'       the median hazard ratio \eqn{\exp(\sqrt{2 v_g}\, \Phi^{-1}(0.75))}: the
-#'       median, over pairs of clusters, of the hazard ratio between two
-#'       individuals with identical covariates, one from each cluster, taken
-#'       from the higher-risk cluster to the lower-risk one (Austin et al.
-#'       2017). `measure` is `"not available"` and `value`
+#'       the median hazard ratio \eqn{\exp(\sqrt{2 v_g}\, \Phi^{-1}(0.75))}
+#'       (Austin et al. 2017). It is the median, over pairs of clusters, of the
+#'       hazard ratio between two individuals with identical covariates, one
+#'       from each cluster, taken from the higher-risk cluster to the lower-risk
+#'       one. `measure` is `"not available"` and `value`
 #'       `NA` for the other clustered engines, for a log-link binomial
 #'       `"glmer"`, which has no latent-scale form, and for a `"glmer"` of any
 #'       other family. `NULL` for a fit without a random term.}
@@ -378,7 +378,8 @@ tc_iv_print_convergence <- function(convergence, model_type) {
   # Only the lme4-backed classes take an optimizer through `control`; telling a
   # plain glm to pass lme4::lmerControl() would be wrong advice.
   hint <- if (identical(tc_model_meta(model_type)$convergence, "lme4")) {
-    c("i" = "Retry with a different optimizer via {.arg model_args} (e.g. {.code model_args = list(control = lme4::lmerControl(optimizer = \"bobyqa\"))}).")
+    control <- if (identical(model_type, "glmer")) "glmerControl" else "lmerControl"
+    c("i" = "Retry with a different optimizer via {.arg model_args} (e.g. {.code model_args = list(control = lme4::{control}(optimizer = \"bobyqa\"))}).")
   } else {
     character(0)
   }
@@ -510,7 +511,17 @@ tc_iv_ref_slope <- function(object, k) {
 # matrix-algebra exception to the tidy-iteration convention.
 tc_iv_ilr1_stats <- function(model, model_type) {
   per_cat <- isTRUE(tc_model_meta(model_type)$per_category)
-  mat <- stats::coef(summary(model))
+  # mclogit's summary() also computes standard errors of the random-effect
+  # variances, which can warn "NaNs produced"; the same table is read from the
+  # coefficients and their covariance instead.
+  mat <- if (identical(model_type, "mblogit")) {
+    b <- stats::coef(model)
+    se <- sqrt(diag(stats::vcov(model)))[names(b)]
+    cbind(Estimate = b, `Std. Error` = se, `z value` = b / se,
+          `Pr(>|z|)` = 2 * stats::pnorm(-abs(b / se)))
+  } else {
+    stats::coef(summary(model))
+  }
   cn <- colnames(mat)
   nms <- tc_ilr_coef_names(rownames(mat), model_type, "ilr1")
   if (length(nms) == 0) {

@@ -1193,6 +1193,14 @@ test_that("print() keeps every line within the console width", {
   ))
 })
 
+test_that("print() names the covariate values held by at, and only those", {
+  held <- suppressMessages(optimal_composition(quad, spacing = 30,
+                                               at = list(sex = "male")))
+  expect_output(print(held), "Held at +sex = male")
+  free <- suppressMessages(optimal_composition(quad, spacing = 30))
+  expect_false(any(grepl("Held at", utils::capture.output(print(free)))))
+})
+
 test_that("the default grid equals the per-point predictions for every engine", {
   skip_on_cran()
   # The default region and spacing: the box of the mean +/- 3 SD on multiples

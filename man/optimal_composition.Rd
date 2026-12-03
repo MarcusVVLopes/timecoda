@@ -196,15 +196,17 @@ reports those.}
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}}
 
 Finds the compositions with the best predicted outcome for one \code{\link[=comp_iv]{comp_iv()}}
-fit, or one fit per outcome, among candidates on a grid in closure units (by
-default every 10 minutes of a 1,440-minute day) inside a feasible region of
-the sample's compositions. Each outcome's zone holds the candidates whose
+fit, or one fit per outcome. The candidates lie on a grid in closure units
+(by default every 10 minutes of a 1,440-minute day) inside a feasible region
+of the sample's compositions. Each outcome's zone holds the candidates whose
 prediction ranks in its best \code{1 - zone} share or meets a \code{threshold}, and
 the closed geometric mean of the zones' intersection is the optimal
-composition. The search method, its arguments and its defaults may change
-in a later release.
+composition.
 }
 \details{
+The search method, its arguments and its defaults may change in a later
+release.
+
 Every prediction comes from \code{emmeans}, on the reference grid
 \code{\link[=predict_realloc]{predict_realloc()}} uses. With \code{type = "relative"} (default), a candidate's
 value is its contrast with \code{from} (by default the reference composition) on
@@ -310,13 +312,14 @@ the outcome level named by \code{category} against the reference level, so each
 \section{Functions}{
 \itemize{
 \item \code{print(optimal_comp)}: Prints a text report in sections. The report
-gives the search's settings, each part's region limits, each zone's centre
-and per-part range, and the gain from \code{from} to the zone centre. The limits
-are the box's, or the candidates' range for another region, and a mark
-shows a box limit that is the part's observed minimum or maximum. With
-\code{by}, the limits, zones and gain are given for each level. A widened search
-states how far its zones were widened, and \code{type = "absolute"} adds the
-predicted outcome at each zone centre.
+gives the search's settings (with the covariate values held by \code{at}), each
+part's region limits, each zone's centre and per-part range, and the gain
+from \code{from} to the zone centre. The limits are the box's, or the
+candidates' range for another region, and a mark shows a box limit that is
+the part's observed minimum or maximum. With \code{by}, the limits, zones and
+gain are given for each level. A widened search states how far its zones
+were widened, and \code{type = "absolute"} adds the predicted outcome at each
+zone centre.
 
 \item \code{plot(optimal_comp)}: Ternary panels (\code{choose(D, 3)}) of one
 outcome's surface on the search's \code{type} scale (the effect versus \code{from},
@@ -335,8 +338,8 @@ marked. A panel with fewer than three computed cells in the zone has no
 outline, and a higher \code{resolution} computes more cells. A panel carries no
 caption: the zone centre, the held covariates and the region's limits are
 in \code{\link[=print]{print()}}. Returns the plot object (one plot, or a list named by
-triplet), drawn as a side effect. An argument the method does not take is
-an error.
+triplet), drawn as a side effect. Its labels and legend can be changed as
+for \code{\link[=plot.comp_iv]{plot.comp_iv()}}. An argument the method does not take is an error.
 
 }}
 \examples{

@@ -488,6 +488,24 @@ test_that("a composition the model cannot estimate leaves the omnibus test empty
   )
 })
 
+test_that("an lme4 fit that drops the composition's columns gives the same warning", {
+  skip_if_not_installed("lme4")
+  d <- timeuse
+  d$MVPA <- 60
+  d$LPA <- 300
+  d$SB <- 480
+  d$SPT <- 600
+  # lme4 drops the aliased columns with a message of its own, which passes.
+  expect_warning(
+    suppressMessages(
+      fit <- comp_iv(declare_composition(d, parts, closure = 1440), "zbmi",
+                     model = "lmer", random = "school")
+    ),
+    "No coefficient of the composition can be estimated"
+  )
+  expect_identical(names(lme4::fixef(fit$model)), "(Intercept)")
+})
+
 test_that("a composition estimated in part gives no such warning", {
   # A covariate equal to the first coordinate aliases that coordinate only.
   d <- timeuse

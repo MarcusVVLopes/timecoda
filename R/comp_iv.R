@@ -590,10 +590,14 @@ comp_iv <- function(comp, outcome = NULL,
   }
   fit$omnibus <- tc_joint_ilr_test(fit$model, model, omnibus_names)
   # Every composition coefficient aliased (NA): the composition is constant
-  # across rows or collinear with another term. A backend that drops such
-  # columns instead (lme4) leaves no name to test and says so itself.
+  # across rows or collinear with another term. lme4 drops such columns
+  # instead, leaving no name to test; its model matrix records the drop.
   comp_names <- union(omnibus_names, crossed_names)
-  if (length(comp_names) > 0 && all(is.na(b[comp_names]))) {
+  dropped <- if (inherits(fit$model, "merMod")) {
+    names(attr(lme4::getME(fit$model, "X"), "col.dropped"))
+  }
+  lost <- tc_ilr_coef_names(dropped, model, unlist(comp_terms), levels = TRUE)
+  if ((length(comp_names) > 0 || length(lost) > 0) && all(is.na(b[comp_names]))) {
     cli::cli_warn(c(
       "No coefficient of the composition can be estimated in this fit.",
       "i" = "The composition may be the same on every row, or collinear with another term of the model.",

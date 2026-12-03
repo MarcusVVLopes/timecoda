@@ -31,7 +31,8 @@
 #'   method-specific control such as `lrEM`'s `rob`/`tolerance`/`max.iter`).
 #'   The internal defaults (`label = 0`, the derived `dl`, and
 #'   `suppress.print = TRUE` where the method accepts it) fill in only the
-#'   arguments not supplied.
+#'   arguments not supplied. A name the method does not take is an error, also
+#'   when there is no zero to impute.
 #'
 #' @return A list with elements `parts_imputed` (a tibble: the zero-free parts
 #'   on the original scale), `imput_table` (a tibble summarizing zero
@@ -60,6 +61,25 @@ comp_impute <- function(data, parts,
                                    "lrSVD"),
                         ...) {
   method <- rlang::arg_match(method)
+  fn <- switch(method,
+    lrEM = zCompositions::lrEM,
+    multRepl = zCompositions::multRepl,
+    lrDA = zCompositions::lrDA,
+    multLN = zCompositions::multLN,
+    lrSVD = zCompositions::lrSVD
+  )
+  # Without zeroes no method runs, and lrSVD() ignores its own `...`, so a
+  # misspelled name would otherwise pass in silence. A name that R's partial
+  # matching completes to one formal is kept.
+  formal_names <- setdiff(names(formals(fn)), "...")
+  unused <- setdiff(...names(), "")
+  unused <- unused[is.na(pmatch(unused, formal_names, duplicates.ok = TRUE))]
+  if (length(unused) > 0) {
+    cli::cli_abort(c(
+      "{.arg {unused}} {?is not an argument/are not arguments} of {.fn zCompositions::{method}}.",
+      "i" = "The arguments in {.arg ...} are passed to the imputation method."
+    ))
+  }
   check_composition(data, parts, allow_zero = TRUE)
   part_mat <- as.matrix(data[parts])
   n <- nrow(part_mat)
@@ -107,13 +127,6 @@ comp_impute <- function(data, parts,
       lrEM = list(label = 0, dl = dl, suppress.print = TRUE),
       multLN = list(label = 0, dl = dl, rob = TRUE),
       list(label = 0, dl = dl)
-    )
-    fn <- switch(method,
-      lrEM = zCompositions::lrEM,
-      multRepl = zCompositions::multRepl,
-      lrDA = zCompositions::lrDA,
-      multLN = zCompositions::multLN,
-      lrSVD = zCompositions::lrSVD
     )
     imputed_mat <- as.matrix(do.call(
       fn, c(list(part_mat), utils::modifyList(defaults, list(...)))

@@ -32,7 +32,8 @@ usefully \code{dl}, to override the derived per-part detection limit, or a
 method-specific control such as \code{lrEM}'s \code{rob}/\code{tolerance}/\code{max.iter}).
 The internal defaults (\code{label = 0}, the derived \code{dl}, and
 \code{suppress.print = TRUE} where the method accepts it) fill in only the
-arguments not supplied.}
+arguments not supplied. A name the method does not take is an error, also
+when there is no zero to impute.}
 }
 \value{
 A list with elements \code{parts_imputed} (a tibble: the zero-free parts
