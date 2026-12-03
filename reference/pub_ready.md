@@ -44,11 +44,12 @@ lacks.
 
 - `summary_compD`:
 
-  `desc` (each part's arithmetic Mean \\\pm\\ SD of the original data,
-  before zero imputation and closure, alongside its geometric mean on
-  the closed composition and, when the composition is not already closed
-  to proportions or percentages, its share of the total; each column
-  header names its scale) and `var_matrix`.
+  `desc` and `var_matrix`. `desc` holds each part's arithmetic Mean
+  \\\pm\\ SD of the original data (before zero imputation and closure)
+  and its geometric mean on the closed composition, with each column
+  header naming its scale. When the composition is not already closed to
+  proportions or percentages, `desc` also holds each part's share of the
+  total.
 
 - `summary_comp_iv`:
 

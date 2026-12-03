@@ -189,6 +189,14 @@ surface is marginal over the interacting covariate: factor levels are
 averaged with equal weight, and numeric covariates are held at their mean. A
 message says so once and names the covariate, and <code><a href="predict_realloc.html">predict_realloc()</a></code> with
 <code>by</code> gives the effect within each level.</p>
+<p>Each panel is a <code>ggplot</code> object, so its labels and layout can be changed
+after the plot is returned. A long part name or legend title can run past
+the edge of a small figure. Shorter corner names
+(<code>ggplot2::labs(x = , y = , z = )</code>) and a legend below the triangle
+(<code>ggplot2::theme(legend.position = "bottom")</code>) keep them inside. The legend
+title is changed with
+<code>ggplot2::guides(fill = ggplot2::guide_colourbar(title = ))</code>;
+<code>labs(fill = )</code> leaves it unchanged.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -205,7 +213,7 @@ table; <code><a href="predict_realloc.html">predict_realloc()</a></code> for the
 <span class="r-in"><span><span class="va">cd</span> <span class="op">&lt;-</span> <span class="fu"><a href="declare_composition.html">declare_composition</a></span><span class="op">(</span><span class="va">timeuse</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"MVPA"</span>, <span class="st">"LPA"</span>, <span class="st">"SB"</span>, <span class="st">"SPT"</span><span class="op">)</span>,</span></span>
 <span class="r-in"><span>                          closure <span class="op">=</span> <span class="fl">1440</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="comp_iv.html">comp_iv</a></span><span class="op">(</span><span class="va">cd</span>, outcome <span class="op">=</span> <span class="st">"obesity"</span>, model <span class="op">=</span> <span class="st">"glm"</span>, family <span class="op">=</span> <span class="st">"binomial"</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span>                     <span class="co"># odds ratio versus the reference composition</span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">m</span><span class="op">)</span>                <span class="co"># odds ratio versus the reference composition</span></span></span>
 <span class="r-plt img"><img src="plot.comp_iv-1.png" alt="" width="700" height="433"></span>
 <span class="r-plt img"><img src="plot.comp_iv-2.png" alt="" width="700" height="433"></span>
 <span class="r-plt img"><img src="plot.comp_iv-3.png" alt="" width="700" height="433"></span>
@@ -228,6 +236,12 @@ table; <code><a href="predict_realloc.html">predict_realloc()</a></code> for the
 <span class="r-plt img"><img src="plot.comp_iv-14.png" alt="" width="700" height="433"></span>
 <span class="r-plt img"><img src="plot.comp_iv-15.png" alt="" width="700" height="433"></span>
 <span class="r-plt img"><img src="plot.comp_iv-16.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span><span class="co"># One panel with shorter corner names, the legend below and a new legend title</span></span></span>
+<span class="r-in"><span><span class="va">p</span><span class="op">[[</span><span class="st">"MVPA.LPA.SB"</span><span class="op">]</span><span class="op">]</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"MVPA"</span>, y <span class="op">=</span> <span class="st">"LPA"</span>, z <span class="op">=</span> <span class="st">"SB"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/theme.html" class="external-link">theme</a></span><span class="op">(</span>legend.position <span class="op">=</span> <span class="st">"bottom"</span><span class="op">)</span> <span class="op">+</span></span></span>
+<span class="r-in"><span>  <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guides.html" class="external-link">guides</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="fu">ggplot2</span><span class="fu">::</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_colourbar.html" class="external-link">guide_colourbar</a></span><span class="op">(</span>title <span class="op">=</span> <span class="st">"Odds ratio"</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot.comp_iv-17.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>
 </code></pre></div>

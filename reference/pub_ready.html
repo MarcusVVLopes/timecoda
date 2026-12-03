@@ -89,11 +89,12 @@ summary types ignore it.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A named list of <code><a href="https://gt.rstudio.com/reference/gt.html" class="external-link">gt::gt()</a></code> tables, one per table the summary carries,
 with no entry for a table it lacks.</p><dl><dt><code>summary_compD</code></dt>
-<dd><p><code>desc</code> (each part's arithmetic Mean \(\pm\) SD
-of the original data, before zero imputation and closure, alongside
-its geometric mean on the closed composition and, when the composition
-is not already closed to proportions or percentages, its share of the
-total; each column header names its scale) and <code>var_matrix</code>.</p></dd>
+<dd><p><code>desc</code> and <code>var_matrix</code>. <code>desc</code> holds each part's
+arithmetic Mean \(\pm\) SD of the original data (before zero
+imputation and closure) and its geometric mean on the closed
+composition, with each column header naming its scale. When the
+composition is not already closed to proportions or percentages,
+<code>desc</code> also holds each part's share of the total.</p></dd>
 
 <dt><code>summary_comp_iv</code></dt>
 <dd><p><code>effects</code> (the omnibus composition row followed

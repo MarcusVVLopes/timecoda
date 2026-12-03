@@ -4,13 +4,12 @@
 
 Finds the compositions with the best predicted outcome for one
 [`comp_iv()`](https://marcusvvlopes.github.io/timecoda/reference/comp_iv.md)
-fit, or one fit per outcome, among candidates on a grid in closure units
-(by default every 10 minutes of a 1,440-minute day) inside a feasible
-region of the sample's compositions. Each outcome's zone holds the
-candidates whose prediction ranks in its best `1 - zone` share or meets
-a `threshold`, and the closed geometric mean of the zones' intersection
-is the optimal composition. The search method, its arguments and its
-defaults may change in a later release.
+fit, or one fit per outcome. The candidates lie on a grid in closure
+units (by default every 10 minutes of a 1,440-minute day) inside a
+feasible region of the sample's compositions. Each outcome's zone holds
+the candidates whose prediction ranks in its best `1 - zone` share or
+meets a `threshold`, and the closed geometric mean of the zones'
+intersection is the optimal composition.
 
 ## Usage
 
@@ -275,6 +274,9 @@ An `optimal_comp` object, a list with elements:
 
 ## Details
 
+The search method, its arguments and its defaults may change in a later
+release.
+
 Every prediction comes from `emmeans`, on the reference grid
 [`predict_realloc()`](https://marcusvvlopes.github.io/timecoda/reference/predict_realloc.md)
 uses. With `type = "relative"` (default), a candidate's value is its
@@ -398,14 +400,14 @@ outcome level named by `category` against the reference level, so each
 ## Functions
 
 - `print(optimal_comp)`: Prints a text report in sections. The report
-  gives the search's settings, each part's region limits, each zone's
-  centre and per-part range, and the gain from `from` to the zone
-  centre. The limits are the box's, or the candidates' range for another
-  region, and a mark shows a box limit that is the part's observed
-  minimum or maximum. With `by`, the limits, zones and gain are given
-  for each level. A widened search states how far its zones were
-  widened, and `type = "absolute"` adds the predicted outcome at each
-  zone centre.
+  gives the search's settings (with the covariate values held by `at`),
+  each part's region limits, each zone's centre and per-part range, and
+  the gain from `from` to the zone centre. The limits are the box's, or
+  the candidates' range for another region, and a mark shows a box limit
+  that is the part's observed minimum or maximum. With `by`, the limits,
+  zones and gain are given for each level. A widened search states how
+  far its zones were widened, and `type = "absolute"` adds the predicted
+  outcome at each zone centre.
 
 - `plot(optimal_comp)`: Ternary panels (`choose(D, 3)`) of one outcome's
   surface on the search's `type` scale (the effect versus `from`, or the
@@ -427,6 +429,8 @@ outcome level named by `category` against the reference level, so each
   covariates and the region's limits are in
   [`print()`](https://rdrr.io/r/base/print.html). Returns the plot
   object (one plot, or a list named by triplet), drawn as a side effect.
+  Its labels and legend can be changed as for
+  [`plot.comp_iv()`](https://marcusvvlopes.github.io/timecoda/reference/plot.comp_iv.md).
   An argument the method does not take is an error.
 
 ## References

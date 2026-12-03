@@ -27,7 +27,8 @@ plot_ternary(
   The ternary coordinates are always the object's closed (imputed)
   composition. A long part label is drawn in full where the figure has
   room beside the triangle. In a small figure it can run past the edge.
-  A shorter label or a larger figure keeps it inside.
+  A shorter label or a larger figure keeps it inside. A shorter label is
+  given to a returned panel with `ggplot2::labs(x = , y = , z = )`.
 
 - group:
 

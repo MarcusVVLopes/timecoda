@@ -53,7 +53,8 @@ comp_impute(
   method-specific control such as `lrEM`'s
   `rob`/`tolerance`/`max.iter`). The internal defaults (`label = 0`, the
   derived `dl`, and `suppress.print = TRUE` where the method accepts it)
-  fill in only the arguments not supplied.
+  fill in only the arguments not supplied. A name the method does not
+  take is an error, also when there is no zero to impute.
 
 ## Value
 

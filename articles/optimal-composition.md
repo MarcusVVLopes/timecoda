@@ -598,6 +598,7 @@ optimal_composition(object = fit_mod, direction = "min",
 #>   Parts       Moderate-to-vigorous PA, Light PA, Sedentary behaviour, Sleep
 #>               (total = 1440 min/day)
 #>   Region      per-part box of the mean +/- 3 SD
+#>   Held at     sex = female
 #>   Grid        multiples of 10 min/day; 36,611 candidates
 #>   Scale       Mean difference versus the reference day
 #>   Zone rule   best 5% of predictions, lower is better

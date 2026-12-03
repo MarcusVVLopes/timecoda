@@ -88,10 +88,10 @@ for a `gt` table. A list with elements:
   logit- or probit-link binomial `"glmer"` and an ordinal `"clmm"` give
   its latent-scale form, with \\\pi^2/3\\ (logit) or 1 (probit) in place
   of \\\sigma^2\\. A `"coxme"` fit gives the median hazard ratio
-  \\\exp(\sqrt{2 v_g}\\ \Phi^{-1}(0.75))\\: the median, over pairs of
-  clusters, of the hazard ratio between two individuals with identical
-  covariates, one from each cluster, taken from the higher-risk cluster
-  to the lower-risk one (Austin et al. 2017). `measure` is
+  \\\exp(\sqrt{2 v_g}\\ \Phi^{-1}(0.75))\\ (Austin et al. 2017). It is
+  the median, over pairs of clusters, of the hazard ratio between two
+  individuals with identical covariates, one from each cluster, taken
+  from the higher-risk cluster to the lower-risk one. `measure` is
   `"not available"` and `value` `NA` for the other clustered engines,
   for a log-link binomial `"glmer"`, which has no latent-scale form, and
   for a `"glmer"` of any other family. `NULL` for a fit without a random
