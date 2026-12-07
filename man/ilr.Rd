@@ -2,7 +2,7 @@
 % Please edit documentation in R/formula_interface.R
 \name{ilr}
 \alias{ilr}
-\title{Composition marker for \code{comp_iv()} formulas}
+\title{Composition marker for \code{comp_iv()} and \code{comp_dv()} formulas}
 \usage{
 ilr()
 }
@@ -10,12 +10,18 @@ ilr()
 None; \code{ilr()} signals an error when called outside a formula.
 }
 \description{
-A marker, valid only inside a \code{formula} passed to \code{\link[=comp_iv]{comp_iv()}}, that stands
-for the whole composition: the pivot isometric log-ratio (ILR) coordinates
-\verb{ilr1, ..., ilr\{D-1\}}. The formula parser expands it before the model is
-fitted, and calling \code{ilr()} directly is an error.
+A marker, valid only inside a \code{formula} passed to \code{\link[=comp_iv]{comp_iv()}} or
+\code{\link[=comp_dv]{comp_dv()}}, that stands for the whole composition: the pivot isometric
+log-ratio (ILR) coordinates \verb{ilr1, ..., ilr\{D-1\}}. The formula parser
+expands it before the model is fitted, and calling \code{ilr()} directly is an
+error.
 }
 \details{
+In a \code{\link[=comp_dv]{comp_dv()}} formula the composition is the outcome, so
+\code{ilr()} is the whole left-hand side, as in \code{ilr() ~ sex + zbmi}, and may
+not appear on the right. The rest of this section is about \code{\link[=comp_iv]{comp_iv()}},
+where the composition is a predictor.
+
 A \code{\link[=comp_iv]{comp_iv()}} formula is fitted as written once \code{ilr()} is
 expanded, by one of two rules that depend on where the marker sits. No
 composition term is refused; only \code{ilr()} with arguments is an error.
@@ -58,8 +64,11 @@ comp_iv(cd, obesity ~ ilr() * sex, model = "glm", family = "binomial")
 # A full quadratic in the composition, which does not depend on the
 # part order
 comp_iv(cd, zbmi ~ ilr()^2 + I(ilr()^2) + sex, model = "lm")
+# The composition as the outcome
+comp_dv(cd, formula = ilr() ~ sex * zbmi)
 
 }
 \seealso{
-\code{\link[=comp_iv]{comp_iv()}}, whose \code{formula} argument accepts this marker.
+\code{\link[=comp_iv]{comp_iv()}} and \code{\link[=comp_dv]{comp_dv()}}, whose \code{formula} argument accepts this
+marker.
 }

@@ -3,8 +3,9 @@
 # `tc_triplet_plots()` is called from four files, `tc_draw_plots()` from five
 # (Modules 0, 1, 2 and 4), so they live here rather than beside any one
 # caller. `tc_warn_unrendered()` accompanies `tc_draw_plots()`,
-# its only caller. `tc_check_plot_dots()` is called from the two surface
-# plots, in two files.
+# its only caller. `tc_check_plot_dots()` is called from five functions in four
+# files: `plot.comp_iv()`, `plot.optimal_comp()`, `plot.dv_composition()`,
+# `plot.dv_contrast()` and `predict_composition()`.
 
 # One ternary panel per triplet of `parts`, built by `panel_fn(tri)` and named
 # "a.b.c": the bare plot when there is exactly one triplet, else a named list.
@@ -67,9 +68,10 @@ tc_warn_unrendered <- function(e) {
   ), class = "timecoda_unrendered_panel")
 }
 
-# Abort when the surface plot `fn` was given an argument it does not take: a
-# name falls into `...` and would otherwise be ignored. The arguments are named,
-# an unnamed one by its position in `...`; `.hint` is an optional "i" bullet.
+# Abort when `fn` (a surface plot, a composition-as-outcome plot method or
+# predict_composition()) was given an argument it does not take: a name falls
+# into `...` and would otherwise be ignored. The arguments are named, an
+# unnamed one by its position in `...`; `.hint` is an optional "i" bullet.
 # The dotted names keep the caller's stray arguments out of this signature.
 tc_check_plot_dots <- function(.fn, ..., .hint = NULL,
                                .call = rlang::caller_env()) {

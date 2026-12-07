@@ -9,7 +9,8 @@ pub_ready(x, digits = 2, p_flag = 0.05)
 \arguments{
 \item{x}{A summary object from a \code{timecoda} \code{summary()} method: a
 \code{summary_compD} (from \code{\link[=summary.compD]{summary.compD()}}), a \code{summary_comp_iv} (from
-\code{\link[=summary.comp_iv]{summary.comp_iv()}}) or a \code{summary_realloc} (from \code{\link[=summary.realloc]{summary.realloc()}}).}
+\code{\link[=summary.comp_iv]{summary.comp_iv()}}), a \code{summary_realloc} (from \code{\link[=summary.realloc]{summary.realloc()}}) or
+a \code{summary_comp_dv} (from \code{\link[=summary.comp_dv]{summary.comp_dv()}}).}
 
 \item{digits}{Number of decimal places in the rendered table: a single
 non-negative whole number. Default \code{2}.}
@@ -37,6 +38,12 @@ column and a moderated fit a per-part moderation p-value).}
 the effect, flagged \code{*} below \code{p_flag}, and its confidence interval
 under a column spanner for each \code{delta}; a \code{by} grouping or a
 multinomial outcome adds a column).}
+\item{\code{summary_comp_dv}}{\code{omnibus} (one row per term, with its
+Pillai's trace, F statistic, degrees of freedom and p-value) and
+\code{per_part} (one row per coefficient and one column per part, headed
+"\verb{<label>} vs remaining" with the part's display label, each cell the
+estimate and its confidence interval; a factor with a reference level
+shows it as "Ref").}
 }
 }
 \description{
@@ -57,9 +64,12 @@ pub_ready(summary(m))$effects
 
 r <- predict_realloc(m, delta = c(10, 20, 30), on_invalid = "na")
 pub_ready(summary(r))$effects
+
+dv <- comp_dv(cd, covariates = c("sex", "region", "zbmi"))
+pub_ready(summary(dv))$per_part
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=summary.compD]{summary.compD()}}, \code{\link[=summary.comp_iv]{summary.comp_iv()}} and \code{\link[=summary.realloc]{summary.realloc()}} for
-the underlying summaries.
+\code{\link[=summary.compD]{summary.compD()}}, \code{\link[=summary.comp_iv]{summary.comp_iv()}}, \code{\link[=summary.realloc]{summary.realloc()}} and
+\code{\link[=summary.comp_dv]{summary.comp_dv()}} for the underlying summaries.
 }

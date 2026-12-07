@@ -52,6 +52,11 @@ articles:
   - predicting-reallocations
   - optimal-composition
 
+- title: Composition as outcome
+  navbar: Composition as outcome
+  contents:
+  - composition-outcome
+
 - title: More model engines
   navbar: More model engines
   contents:
@@ -95,6 +100,21 @@ reference:
   - print.summary_realloc
   - optimal_composition
   - plot_realloc
+
+- title: Composition as outcome
+  desc: >
+    Model the composition as the dependent variable of covariates in one
+    multivariate linear model, tabulate the tests and the coefficients of each
+    part, and predict compositions and their differences.
+  contents:
+  - comp_dv
+  - print.comp_dv
+  - summary.comp_dv
+  - print.summary_comp_dv
+  - predict_composition
+  - plot.dv_composition
+  - predict_contrast
+  - plot.dv_contrast
 
 - title: Visualization
   desc: Standalone ternary and variation-matrix plots.

@@ -36,7 +36,7 @@ test_that("registry assigns a check backend to every model type", {
 })
 
 test_that("fit_check rejects non-model input", {
-  expect_error(fit_check(1:5), "comp_iv")
+  expect_error(fit_check(1:5), "comp_iv|comp_dv")
 })
 
 test_that("DHARMa backend: glm / lm / lmer", {
@@ -266,4 +266,77 @@ test_that("the bootstrapped outlier test runs under the fixed seed as well", {
   # Only a fit with outliers exercises the bootstrap.
   expect_gt(t1$statistic[t1$check == "Outliers"], 0)
   expect_identical(t1, t2)
+})
+
+# comp_dv: the multivariate linear model -------------------------------------
+
+dv <- comp_dv(declare_composition(timeuse, parts, closure = 1440),
+              covariates = c("sex", "region", "zbmi"))
+
+test_that("a comp_dv fit gets the Mardia and outlier rows, and no row per part", {
+  fc <- fit_check(dv, plot = FALSE)
+  expect_fit_check(fc, "mlm")
+  expect_identical(fc$model_type, "mlm")
+  expect_identical(fc$tests$check,
+                   c("Mardia skewness", "Mardia kurtosis", "Residual outliers"))
+  expect_equal(fc$tests$df[1], 3 * 4 * 5 / 6)
+  expect_false(any(grepl(paste(parts, collapse = "|"), fc$tests$check)))
+  expect_null(fc$convergence)
+  expect_identical(nrow(fc$raw$outliers), 300L)
+  expect_identical(fc$tests$statistic[3], as.numeric(sum(fc$raw$outliers$is_outlier)))
+})
+
+test_that("a fit with 2 residual degrees of freedom omits the rows with a note", {
+  d <- timeuse[1:5, ]
+  d$sex <- factor(c("female", "male", "female", "male", "female"))
+  d$x <- c(0.3, -1.2, 0.8, 1.9, -0.4)
+  expect_warning(
+    small <- comp_dv(declare_composition(d, parts, closure = 1440),
+                     covariates = c("sex", "x")),
+    "at\\s+least\\s+3\\s+residual"
+  )
+  expect_true(all(is.na(small$omnibus$statistic)))
+  expect_identical(stats::df.residual(small$model), 2L)
+  expect_no_error(fc <- fit_check(small, plot = FALSE))
+  expect_false(any(c("Mardia skewness", "Mardia kurtosis", "Residual outliers") %in%
+                     fc$tests$check))
+  expect_match(fc$note, "Mardia rows and plot omitted")
+  expect_match(fc$note, "Residual outlier row omitted")
+  expect_null(fc$raw$qq)
+})
+
+test_that("print() of a comp_dv check shows its label and no convergence line", {
+  out <- capture.output(fit_check(dv, plot = FALSE) |> print())
+  expect_match(out[1], "<fit_check> multivariate linear model (comp_dv)", fixed = TRUE)
+  expect_true(any(grepl("Backend: mlm", out, fixed = TRUE)))
+  expect_false(any(grepl("Convergence", out, fixed = TRUE)))
+})
+
+test_that("the Mardia rows do not depend on the order of the parts", {
+  dv_rev <- comp_dv(declare_composition(timeuse, rev(parts), closure = 1440),
+                    covariates = c("sex", "region", "zbmi"))
+  t1 <- fit_check(dv, plot = FALSE)$tests
+  t2 <- fit_check(dv_rev, plot = FALSE)$tests
+  expect_equal(t2[1:2, ], t1[1:2, ], tolerance = 1e-8)
+})
+
+test_that("the default method's error names both model classes", {
+  expect_error(fit_check(list()), "<comp_iv> or <comp_dv> objects, not <list>",
+               fixed = TRUE)
+})
+
+test_that("the comp_dv plot is one chi-square Q-Q figure of the squared distances", {
+  fc <- fit_check(dv, plot = FALSE)
+  qq <- fc$raw$qq
+  expect_named(qq, c(".row", "distance2", "expected"))
+  expect_identical(nrow(qq), 300L)
+  expect_false(is.unsorted(qq$distance2))
+  expect_equal(qq$expected, stats::qchisq(stats::ppoints(300), df = 3))
+  # The mean squared distance with the maximum-likelihood covariance is D - 1.
+  expect_equal(mean(qq$distance2), 3, tolerance = 1e-10)
+  dir <- withr::local_tempdir()
+  grDevices::png(file.path(dir, "page%03d.png"))
+  capture.output(fit_check(dv, plot = TRUE))
+  grDevices::dev.off()
+  expect_length(list.files(dir, pattern = "^page"), 1L)
 })

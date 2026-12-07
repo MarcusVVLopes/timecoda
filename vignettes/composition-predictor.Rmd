@@ -247,6 +247,9 @@ Hartig, F. (2026). *DHARMa: Residual diagnostics for hierarchical (multi-level
 - `vignette("predicting-reallocations", package = "timecoda")`: estimating the
   change in the outcome when time moves between two parts, from a
   `comp_iv()` fit.
+- `vignette("composition-outcome", package = "timecoda")`: the reverse
+  direction, with the composition as the outcome of covariates and predicted
+  compositions in minutes.
 - `vignette("advanced-models", package = "timecoda")`: the other model engines,
   the formula interface, moderation, and the total as a covariate.
 - `vignette("timecoda", package = "timecoda")`: the whole workflow in one

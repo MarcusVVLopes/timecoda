@@ -123,3 +123,57 @@ test_that("fit_check() returns its object invisibly with documented elements", {
   expect_false("plot" %in% names(fc))
   expect_false(is.null(fc$raw))
 })
+
+# comp_dv -----------------------------------------------------------------------
+
+dv <- comp_dv(cd, covariates = c("sex", "region", "zbmi"))
+
+test_that("pub_ready(summary(dv)) returns two gt tables", {
+  skip_if_not_installed("gt")
+  g <- pub_ready(summary(dv))
+  expect_named(g, c("omnibus", "per_part"))
+  expect_s3_class(g$omnibus, "gt_tbl")
+  expect_s3_class(g$per_part, "gt_tbl")
+})
+
+test_that("summary(dv) returns a visible summary_comp_dv object", {
+  res <- withVisible(summary(dv))
+  expect_true(res$visible)
+  expect_s3_class(res$value, "summary_comp_dv")
+})
+
+test_that("fit_check(dv) returns its object invisibly with documented elements", {
+  expect_false(withVisible(fit_check(dv, plot = FALSE))$visible)
+  fc <- fit_check(dv, plot = FALSE)
+  expect_s3_class(fc, "fit_check")
+  expect_named(fc, c("tests", "raw", "note", "backend", "model_type",
+                     "convergence", "label"))
+  expect_named(fc$raw, c("residuals", "outliers", "qq"))
+  expect_false("plot" %in% names(fc))
+})
+
+test_that("predict_composition(dv) returns a visible dv_composition object", {
+  res <- withVisible(predict_composition(dv, "sex"))
+  expect_true(res$visible)
+  expect_s3_class(res$value, "dv_composition")
+  expect_named(res$value, c("predictions", "fit"))
+})
+
+test_that("predict_contrast(dv) returns a visible dv_contrast object", {
+  res <- withVisible(predict_contrast(dv, "sex"))
+  expect_true(res$visible)
+  expect_s3_class(res$value, "dv_contrast")
+  expect_named(res$value, c("contrasts", "fit"))
+})
+
+test_that("plot() of a predict_composition() result returns its patchwork invisibly", {
+  res <- withVisible(plot(predict_composition(dv, "sex")))
+  expect_false(res$visible)
+  expect_s3_class(res$value, "patchwork")
+})
+
+test_that("plot() of a predict_contrast() result returns its ggplot invisibly", {
+  res <- withVisible(plot(predict_contrast(dv, "sex")))
+  expect_false(res$visible)
+  expect_s3_class(res$value, "ggplot")
+})

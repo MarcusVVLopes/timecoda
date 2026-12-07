@@ -91,6 +91,11 @@ topic-specific articles:
 - [Finding the Goldilocks
   zone](https://marcusvvlopes.github.io/timecoda/articles/optimal-composition.html)
   — single- and multi-outcome optimization over feasible compositions.
+- [Modelling a composition as the
+  outcome](https://marcusvvlopes.github.io/timecoda/articles/composition-outcome.html)
+  — fitting multivariate models of the composition on covariates with
+  `comp_dv()`, predicting compositions and their differences in minutes,
+  and plotting them.
 - [Advanced model engines and the formula
   interface](https://marcusvvlopes.github.io/timecoda/articles/advanced-models.html)
   — multilevel, survival, ordinal, multinomial, and robust engines, plus

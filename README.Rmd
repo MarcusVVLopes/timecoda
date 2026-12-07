@@ -78,6 +78,7 @@ articles:
 - [Modelling an outcome from a composition](https://marcusvvlopes.github.io/timecoda/articles/composition-predictor.html) — fitting ILR regression models with `comp_iv()`, checking diagnostics, and plotting response surfaces.
 - [Predicting time reallocations](https://marcusvvlopes.github.io/timecoda/articles/predicting-reallocations.html) — pairwise, one-to-all, and custom reallocations, subgroup moderation, and transfer curves.
 - [Finding the Goldilocks zone](https://marcusvvlopes.github.io/timecoda/articles/optimal-composition.html) — single- and multi-outcome optimization over feasible compositions.
+- [Modelling a composition as the outcome](https://marcusvvlopes.github.io/timecoda/articles/composition-outcome.html) — fitting multivariate models of the composition on covariates with `comp_dv()`, predicting compositions and their differences in minutes, and plotting them.
 - [Advanced model engines and the formula interface](https://marcusvvlopes.github.io/timecoda/articles/advanced-models.html) — multilevel, survival, ordinal, multinomial, and robust engines, plus custom `ilr()` formulas and varying-total compositions.
 
 ## Getting help and contributing
