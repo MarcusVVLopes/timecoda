@@ -23,7 +23,10 @@
 #'   the log of each part by the delta method, through the derivative of the
 #'   back-transformation. Each part's interval is computed on that log scale
 #'   and is therefore positive. The predicted parts at a level or value sum to
-#'   the closure. No interval is adjusted for multiple comparisons.
+#'   the closure. No interval is adjusted for multiple comparisons. For a fit
+#'   with `random`, the predictions are those of the fixed effects, and the
+#'   intervals use the denominator degrees of freedom of \pkg{nlme} (see
+#'   [comp_dv()]).
 #'
 #'   When the covariate predicted interacts with another covariate in the
 #'   model, the predictions are made at the other covariate's mean, or averaged
@@ -131,8 +134,13 @@ print.dv_composition <- function(x, ...) {
     )
   }
   cat("\n")
+  df_note <- if (is.null(x$fit$random)) {
+    ""
+  } else {
+    glue::glue(" ({min(x$fit$model$fixDF$X)} degrees of freedom, nlme containment)")
+  }
   print(glue::glue(
-    "Predicted composition, with {format(100 * s$conf_level)}% confidence intervals"
+    "Predicted composition, with {format(100 * s$conf_level)}% confidence intervals{df_note}"
   ))
   print(x$predictions, n = Inf)
   invisible(x)
@@ -158,7 +166,8 @@ print.dv_composition <- function(x, ...) {
 #'   intervals can disagree on whether a difference excludes zero; whether the
 #'   part differs is read from the percent interval. No interval or difference
 #'   is adjusted for multiple comparisons, and none carries a p-value; the
-#'   tests are in [summary.comp_dv()].
+#'   tests are in [summary.comp_dv()]. For a fit with `random`, the intervals
+#'   use the denominator degrees of freedom of \pkg{nlme} (see [comp_dv()]).
 #'
 #'   For a numeric covariate, the difference in the composition's units
 #'   depends on the values compared, since the model is linear in the
@@ -278,8 +287,13 @@ print.dv_contrast <- function(x, ...) {
     "Other covariates"
   )
   cat("\n")
+  df_note <- if (is.null(x$fit$random)) {
+    ""
+  } else {
+    glue::glue(" ({min(x$fit$model$fixDF$X)} degrees of freedom, nlme containment)")
+  }
   print(glue::glue(
-    "Differences from the reference, in the units of the composition and in percent of the reference's value, with {format(100 * s$conf_level)}% confidence intervals"
+    "Differences from the reference, in the units of the composition and in percent of the reference's value, with {format(100 * s$conf_level)}% confidence intervals{df_note}"
   ))
   print(x$contrasts, n = Inf)
   if (s$kind == "numeric") {
@@ -329,7 +343,15 @@ tc_dv_predict <- function(object, covariate, at, by, conf_level,
     cli::cli_abort("{.arg object} must be a {.cls comp_dv} object from {.fn comp_dv}.",
                    call = call)
   }
-  model_vars <- all.vars(stats::delete.response(stats::terms(object$model)))
+  # The covariates' terms: the model's own, or for a multilevel fit those of its
+  # covariates, without the stacked `coord` and `ilr`.
+  multilevel <- !is.null(object$random)
+  tt <- if (multilevel) {
+    stats::terms(stats::reformulate(object$covariates))
+  } else {
+    stats::terms(object$model)
+  }
+  model_vars <- all.vars(stats::delete.response(tt))
   if ((compare || !is.null(covariate)) &&
       (!is.character(covariate) || length(covariate) != 1 ||
          !covariate %in% model_vars)) {
@@ -367,9 +389,10 @@ tc_dv_predict <- function(object, covariate, at, by, conf_level,
   }
   # A covariate is a factor when lm() coded it as one: a factor, ordered factor,
   # character or logical column (read from the column itself when it enters
-  # the model only inside a call). tc_resolve_by() reads the column's own
-  # type, so a logical column is shown to it as character.
-  classes <- attr(stats::terms(object$model), "dataClasses")
+  # the model only inside a call, or in a multilevel fit). tc_resolve_by()
+  # reads the column's own type, so a logical column is shown to it as
+  # character.
+  classes <- attr(tt, "dataClasses")
   is_level <- function(v) {
     if (v %in% names(classes)) {
       return(classes[[v]] %in% c("factor", "ordered", "character", "logical"))
@@ -388,7 +411,12 @@ tc_dv_predict <- function(object, covariate, at, by, conf_level,
   }
 
   # The rows the model used: the defaults are taken over them, as emmeans does.
-  used <- object$data[rownames(stats::model.frame(object$model)), , drop = FALSE]
+  # A multilevel fit keeps only those rows.
+  used <- if (multilevel) {
+    object$data
+  } else {
+    object$data[rownames(stats::model.frame(object$model)), , drop = FALSE]
+  }
   col <- if (!is.null(covariate)) used[[covariate]]
   kind <- if (is.null(covariate)) "none" else if (is_level(covariate)) "factor" else "numeric"
   keys <- NULL
@@ -489,10 +517,10 @@ tc_dv_predict <- function(object, covariate, at, by, conf_level,
   # emmeans is silent when a covariate interacting with the one predicted is
   # held; this path says so once, in its own note.
   if (!is.null(covariate)) {
-    fac <- attr(stats::terms(object$model), "factors")
+    fac <- attr(tt, "factors")
     row_vars <- purrr::map(rownames(fac), function(r) all.vars(str2lang(r)))
     with_cov <- purrr::map_lgl(row_vars, function(v) covariate %in% v)
-    inter <- attr(stats::terms(object$model), "order") > 1 &
+    inter <- attr(tt, "order") > 1 &
       colSums(fac[with_cov, , drop = FALSE] > 0) > 0
     partners <- unique(unlist(row_vars[rowSums(fac[, inter, drop = FALSE] > 0) > 0]))
     partners <- setdiff(partners, c(covariate, names(at), by))
@@ -560,7 +588,16 @@ tc_dv_scale <- function(object, key, keys, at, method, conf_level) {
   parts <- object$parts
   d <- length(parts)
   coords <- tc_coord_names(d)
-  rg <- emmeans::ref_grid(object$model, mult.name = "coord", at = at)
+  # The stacked fit of a multilevel model has a factor `coord` of its own; its
+  # grid needs no `mult.name`, and `nesting = NULL` drops emmeans' note on the
+  # nesting of every covariate in `coord`, which changes no number. Its degrees
+  # of freedom are nlme's, one number for every coefficient.
+  multilevel <- !is.null(object$random)
+  rg <- if (multilevel) {
+    emmeans::ref_grid(object$model, at = at, nesting = NULL)
+  } else {
+    emmeans::ref_grid(object$model, mult.name = "coord", at = at)
+  }
   emm <- emmeans::emmeans(rg, c(key, "coord"), weights = "equal")
   grid <- emm@grid
   theta <- summary(emm)$emmean
@@ -593,7 +630,8 @@ tc_dv_scale <- function(object, key, keys, at, method, conf_level) {
   obj <- emmeans::emmobj(
     bhat = est, V = jac %*% v_theta %*% t(jac),
     levels = list(part = parts, .key = paste0("k", seq_len(n_keys))),
-    linfct = diag(length(est)), df = stats::df.residual(object$model)
+    linfct = diag(length(est)),
+    df = if (multilevel) min(object$model$fixDF$X) else stats::df.residual(object$model)
   )
   obj <- stats::update(obj, tran = "log")
   lv <- summary(obj, infer = c(TRUE, FALSE), level = conf_level, type = "response")

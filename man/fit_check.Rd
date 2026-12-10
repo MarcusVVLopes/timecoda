@@ -39,14 +39,20 @@ the residual matrix (\code{residuals}), the outlier table (\code{outliers},
 with columns \code{.row}, \code{distance}, \code{limit} and \code{is_outlier}; \code{NULL}
 when the row is left out) and the points of the Q-Q plot (\code{qq}, with
 columns \code{.row}, \code{distance2} and \code{expected}; \code{NULL} when the plot is
-left out). It is \code{NULL} for \code{clmm}, \code{mblogit} and \code{coxme} fits. The
+left out). With \code{random}, it also holds \code{levels}, one list per
+grouping level with the matrix of estimated random intercepts
+(\code{intercepts}) and the tables \code{outliers} and \code{qq}, with the group's
+label, \code{.group}, in place of \code{.row} (\code{NULL} for a level left out).
+It is \code{NULL} for \code{clmm}, \code{mblogit} and \code{coxme} fits. The
 diagnostic plot is drawn as a side effect of \code{plot = TRUE} and is not
 returned; \code{plot(x$raw)} re-draws it for the \pkg{DHARMa} and
 \code{cox.zph} backends only.}
 \item{\code{note}}{an explanatory note, or \code{NULL}.}
 \item{\code{backend}}{the backend used: \code{"dharma"}, \code{"coxzph"},
-\code{"ordinal"}, \code{"robust"}, \code{"robust_mixed"}, \code{"limited"} or \code{"mlm"}.}
-\item{\code{model_type}}{the model class, \code{"mlm"} for a \code{\link[=comp_dv]{comp_dv()}} fit.}
+\code{"ordinal"}, \code{"robust"}, \code{"robust_mixed"}, \code{"limited"}, \code{"mlm"} or
+\code{"nlme"} (a \code{\link[=comp_dv]{comp_dv()}} fit with \code{random}).}
+\item{\code{model_type}}{the model class, \code{"mlm"} for a \code{\link[=comp_dv]{comp_dv()}} fit,
+\code{"lme"} for one with \code{random}.}
 \item{\code{convergence}}{for a \code{\link[=comp_iv]{comp_iv()}} fit, the fit's convergence
 state as \code{\link[=comp_iv]{comp_iv()}} stores it: a one-row tibble with \code{converged}
 (\code{TRUE}, \code{FALSE}, or \code{NA} when the backend reports none), \code{singular}
@@ -108,6 +114,15 @@ residual covariance is singular (fewer residual degrees of freedom
 than parts minus one), the Mardia rows and the plot are left out with
 a note, and the outlier row likewise when the robust distances cannot
 be computed.}
+\item{\code{comp_dv} with \code{random} (\pkg{nlme})}{the same checks, first on
+the raw residuals within each composition (one row per composition),
+then on the estimated random intercepts of each grouping level (one
+row per group), with one Q-Q plot each. A level with fewer groups than
+parts is left out with a note, and its outlier row below
+\code{2 * (D - 1)} groups. The estimated random intercepts are shrunk
+towards zero, the more so in small groups, so their spread is smaller
+than that of the true group effects, and the tests on them are
+approximate.}
 }
 For a \code{\link[=comp_iv]{comp_iv()}} fit, the header of the printed report carries one line
 on the fit's convergence (\code{Convergence: converged} or

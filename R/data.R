@@ -40,3 +40,39 @@
 #' @source Simulated; see `data-raw/timeuse.R` for the generating script and
 #'   random seed.
 "timeuse"
+
+#' Simulated repeated 24-hour time-use dataset
+#'
+#' A simulated dataset of daily movement-behaviour compositions of 240
+#' children in 20 schools, each measured at up to three waves, used in place of
+#' real data by the examples and tests of [comp_dv()] with `random`. The four
+#' behaviour parts sum exactly to 1440 minutes (24 h) in every row. About one
+#' child-wave in ten is missing, so a child has one to three rows and the
+#' groups are unbalanced.
+#'
+#' The compositions are generated on their pivot coordinates from fixed
+#' effects of wave, sex and zbmi, a random intercept per school and per child
+#' on every coordinate, and a residual per row, each multivariate normal across
+#' the coordinates. `comp_dv(random = c("school", "id"))` fits this model. The
+#' data carry no substantive interpretation.
+#'
+#' @format A tibble with 650 rows and 9 variables:
+#' \describe{
+#'   \item{school}{School identifier, a factor with 20 levels (`"school01"`
+#'     to `"school20"`).}
+#'   \item{id}{Child identifier, a factor with 240 levels (`"c001"` to
+#'     `"c240"`), unique across schools: each child belongs to one school.}
+#'   \item{wave}{Measurement wave, a factor with levels `"T1"`, `"T2"` and
+#'     `"T3"`.}
+#'   \item{sex}{Factor, `"female"`/`"male"`.}
+#'   \item{zbmi}{Body-mass-index z-score at the first wave, the same in every
+#'     row of a child.}
+#'   \item{SPT}{Sleep period time (minutes/day).}
+#'   \item{SB}{Sedentary behaviour (minutes/day).}
+#'   \item{LPA}{Light physical activity (minutes/day).}
+#'   \item{MVPA}{Moderate-to-vigorous physical activity (minutes/day).}
+#' }
+#'
+#' @source Simulated; see `data-raw/timeuse_waves.R` for the generating script
+#'   and random seed.
+"timeuse_waves"

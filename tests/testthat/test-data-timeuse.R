@@ -114,3 +114,12 @@ test_that("existing columns are unchanged after the grade/region extension", {
   )
   expect_equal(timeuse$zbmi[1L], -1.31, tolerance = 1e-8)
 })
+
+test_that("the parts of timeuse_waves are plain numbers that sum to 1440", {
+  parts <- c("SPT", "SB", "LPA", "MVPA")
+  for (p in parts) {
+    expect_type(timeuse_waves[[p]], "double")
+    expect_null(names(timeuse_waves[[p]]))
+  }
+  expect_true(all(abs(rowSums(timeuse_waves[parts]) - 1440) < 1e-6))
+})

@@ -1,15 +1,16 @@
 # Module 3: summarizing a comp_dv object.
 #
 # `summary.comp_dv()` returns a `summary_comp_dv` object with two tables: the
-# type II multivariate test of each term (`omnibus`, computed at fit time) and
-# each coefficient on each part against the geometric mean of the remaining
-# parts (`per_part`). The per-part rows are linear combinations of the pivot-1
-# fit's coefficients, so no model is refitted. Printing the object shows a text
-# report; `pub_ready()` builds the two publication `gt` tables from it.
+# type III test of each term (`omnibus`, computed at fit time) and each
+# coefficient on each part against the geometric mean of the remaining parts
+# (`per_part`); a multilevel fit adds the variance share of each level. The
+# per-part rows are linear combinations of the pivot-1 fit's coefficients, so
+# no model is refitted. Printing the object shows a text report; `pub_ready()`
+# builds the two publication `gt` tables from it.
 
 #' Summarize a composition-as-outcome model
 #'
-#' Tabulates the type II multivariate test of each covariate of a [comp_dv()]
+#' Tabulates the type III multivariate test of each covariate of a [comp_dv()]
 #' fit and each coefficient on each part against the geometric mean of the
 #' remaining parts, `sqrt((D - 1) / D) * log(x_part / g(x_rest))`. Printing the
 #' result shows a text report, as with [summary.lm()], and [pub_ready()] builds
@@ -36,6 +37,15 @@
 #'   in either case. In a model with an interaction, the rows of a covariate
 #'   that is part of the interaction give its effect where the other covariate
 #'   is 0 or at its reference level, for a factor with treatment contrasts.
+#'   The test of such a covariate in `omnibus` is read in the same way.
+#'
+#'   For a fit with `random`, the tests are joint Wald F tests and the
+#'   intervals and p-values use the t distribution on the denominator degrees
+#'   of freedom of \pkg{nlme} (see [comp_dv()]). The summary adds the share of
+#'   the composition's total variance at each grouping level: the trace of the
+#'   level's random-intercept covariance matrix over the sum of the traces of
+#'   every level's matrix and of the residual matrix. A trace does not depend
+#'   on the ILR basis, so neither do the shares.
 #'
 #' @param object A `comp_dv` object from [comp_dv()].
 #' @param conf_level Confidence level of the intervals, a single number in
@@ -48,9 +58,10 @@
 #'   [print.summary_comp_dv()] and passed to [pub_ready()] for the `gt` tables.
 #'   A list with elements
 #'   \describe{
-#'     \item{`omnibus`}{one row per term: `term`, `statistic` (Pillai's
-#'       trace), `approx_F`, `num_df`, `den_df` and `p.value`, as stored by
-#'       [comp_dv()].}
+#'     \item{`omnibus`}{one row per term, as stored by [comp_dv()]: `term`,
+#'       `statistic` (Pillai's trace), `approx_F`, `num_df`, `den_df` and
+#'       `p.value`; for a fit with `random`, `term`, `F`, `num_df`, `den_df`
+#'       and `p.value`.}
 #'     \item{`per_part`}{one row per coefficient (other than the intercept) and
 #'       part: `term`, `level` (the factor level or contrast the coefficient
 #'       belongs to, as `lm()` names it; `NA` for a numeric term), `part`,
@@ -60,8 +71,13 @@
 #'       level: `term` and `level`, that reference level.}
 #'   }
 #'   and the metadata `parts`, `labels`, `covariates`, `conf_level`, `ratio`,
-#'   `scale` (`sqrt((D - 1) / D)`), `test`, `n`, `n_dropped`, `df_residual`,
-#'   `total`, `units` and `has_interaction`.
+#'   `scale` (`sqrt((D - 1) / D)`), `test` (`"Pillai"`, or `"Wald"` with
+#'   `random`), `n`, `n_dropped`, `df_residual` (with `random`, the
+#'   denominator degrees of freedom of \pkg{nlme}), `total`, `units` and
+#'   `has_interaction`. A fit with `random` adds `random`, `groups` (the
+#'   grouping levels and their numbers of groups, as printed) and
+#'   `variance_share`, a tibble with one row per grouping level and one for
+#'   the residual: `level` and `share`.
 #'
 #' @references
 #' Egozcue, J. J., Pawlowsky-Glahn, V., Mateu-Figueras, G., &
@@ -96,31 +112,52 @@ summary.comp_dv <- function(object, conf_level = 0.95, ratio = FALSE, ...) {
   model <- object$model
   parts <- object$parts
   d <- length(parts)
-  b1 <- stats::coef(model)
-  vc <- stats::vcov(model)
+  multilevel <- !is.null(object$random)
+  # `view` is the model whose terms, coding and coefficient names the rows
+  # follow: the fit itself, or the lm view of a multilevel fit.
+  if (multilevel) {
+    lv <- tc_dv_lm_view(model, object$covariates, object$data)
+    view <- lv$view
+    b1 <- matrix(nlme::fixef(model)[lv$idx], nrow(lv$idx),
+                 dimnames = dimnames(lv$idx))
+    vc <- stats::vcov(model)[as.vector(lv$idx), as.vector(lv$idx)]
+    df_res <- min(model$fixDF$X)
+  } else {
+    view <- model
+    b1 <- stats::coef(model)
+    vc <- stats::vcov(model)
+    df_res <- stats::df.residual(model)
+  }
   p <- nrow(b1)
-  df_res <- stats::df.residual(model)
   crit <- stats::qt(1 - (1 - conf_level) / 2, df = df_res)
   scale <- sqrt((d - 1) / d)
 
   # Each coefficient row's term and factor level: the coefficient name is the
   # term's variables joined by ":", each followed by its level, if any, as
-  # lm() names it (`.L`, `.Q` for an ordered factor).
-  tt <- stats::terms(model)
+  # lm() names it (`.L`, `.Q` for an ordered factor, `1`, `2` for a basis
+  # column). The name is read variable by variable, since a variable or a level
+  # can itself hold ":" (`splines::ns(zbmi, 2)`).
+  tt <- stats::terms(view)
   fac <- attr(tt, "factors")
   labs <- attr(tt, "term.labels")
-  assign <- attr(stats::model.matrix(model), "assign")
+  assign <- attr(stats::model.matrix(view), "assign")
   coef_rows <- which(assign > 0)
   term <- labs[assign[coef_rows]]
   pieces <- purrr::map2(rownames(b1)[coef_rows], term, function(nm, t) {
     vars <- rownames(fac)[fac[, t] > 0]
-    piece <- strsplit(nm, ":", fixed = TRUE)[[1]]
-    if (length(piece) != length(vars)) {
-      return(NULL)
+    lev <- character(length(vars))
+    for (i in seq_along(vars)) {
+      if (startsWith(nm, vars[i])) nm <- substring(nm, nchar(vars[i]) + 1L)
+      if (i == length(vars)) {
+        lev[i] <- nm
+      } else {
+        at <- regexpr(paste0(":", vars[i + 1]), nm, fixed = TRUE)
+        if (at < 0) return(NULL)
+        lev[i] <- substring(nm, 1L, at - 1L)
+        nm <- substring(nm, at + 1L)
+      }
     }
-    rlang::set_names(purrr::map2_chr(piece, vars, function(p, v) {
-      if (startsWith(p, v)) substring(p, nchar(v) + 1L) else p
-    }), vars)
+    rlang::set_names(lev, vars)
   })
   level <- purrr::map_chr(pieces, function(lev) {
     lev <- lev[nzchar(lev)]
@@ -165,50 +202,68 @@ summary.comp_dv <- function(object, conf_level = 0.95, ratio = FALSE, ...) {
   # first level (FALSE for a logical column), unless a coefficient carries
   # that level, as the first factor of a model without an intercept does.
   # Under another coding the rows carry the coefficient names and no reference.
-  ctr <- model$contrasts
+  ctr <- view$contrasts
   classes <- attr(tt, "dataClasses")
-  ref_vars <- names(ctr)[purrr::map_lgl(ctr, identical, "contr.treatment")]
-  ref_vars <- ref_vars[ref_vars %in% names(model$xlevels) |
+  # A model with no factor has no contrasts; as.character() still gives
+  # `reference` its `term` column, with no rows.
+  ref_vars <- as.character(names(ctr))[purrr::map_lgl(ctr, identical, "contr.treatment")]
+  ref_vars <- ref_vars[ref_vars %in% names(view$xlevels) |
                          ref_vars %in% names(classes)[classes == "logical"]]
   first <- purrr::map_chr(ref_vars, function(v) {
-    if (v %in% names(model$xlevels)) model$xlevels[[v]][1] else "FALSE"
+    if (v %in% names(view$xlevels)) view$xlevels[[v]][1] else "FALSE"
   })
   coded <- purrr::map2_lgl(ref_vars, first, function(v, f) {
     any(purrr::map_lgl(pieces, function(lev) v %in% names(lev) && lev[[v]] == f))
   })
   reference <- tibble::tibble(term = ref_vars[!coded], level = first[!coded])
 
-  n <- stats::nobs(model)
-  structure(
-    list(
-      omnibus = object$omnibus,
-      per_part = per_part,
-      reference = reference,
-      parts = parts,
-      labels = tc_part_labels(parts, object$comp$labels),
-      covariates = object$covariates,
-      conf_level = conf_level,
-      ratio = ratio,
-      scale = scale,
-      test = "Pillai",
-      n = n,
-      n_dropped = nrow(object$comp$data_raw) - n,
-      df_residual = df_res,
-      total = object$total,
-      units = object$comp$units,
-      has_interaction = any(attr(tt, "order") > 1)
-    ),
-    class = "summary_comp_dv"
+  n <- stats::nobs(view)
+  out <- list(
+    omnibus = object$omnibus,
+    per_part = per_part,
+    reference = reference,
+    parts = parts,
+    labels = tc_part_labels(parts, object$comp$labels),
+    covariates = object$covariates,
+    conf_level = conf_level,
+    ratio = ratio,
+    scale = scale,
+    test = if (multilevel) "Wald" else "Pillai",
+    n = n,
+    n_dropped = nrow(object$comp$data_raw) - n,
+    df_residual = df_res,
+    total = object$total,
+    units = object$comp$units,
+    has_interaction = any(attr(tt, "order") > 1)
   )
+  if (multilevel) {
+    # The trace of each level's random-intercept matrix, sigma^2 times that of
+    # its pdMatrix, and of the residual matrix, sigma^2 times the sum of the
+    # squared varIdent weights; the correlations do not enter a trace.
+    ms <- model$modelStruct
+    sigma2 <- model$sigma^2
+    traces <- c(
+      purrr::map_dbl(nlme::pdMatrix(ms$reStruct), function(m) sigma2 * sum(diag(m))),
+      sigma2 * sum(stats::coef(ms$varStruct, unconstrained = FALSE, allCoef = TRUE)^2)
+    )
+    out$random <- object$random
+    out$groups <- tc_dv_random_line(object$data, object$random)
+    out$variance_share <- tibble::tibble(
+      level = c(object$random, "residual"),
+      share = unname(traces / sum(traces))
+    )
+  }
+  structure(out, class = "summary_comp_dv")
 }
 
 #' Print a composition-as-outcome summary
 #'
 #' Prints a [summary.comp_dv()] object as a text report, automatically at the
 #' console, as base R's `print.summary.lm()` does. The report gives the parts,
-#' the total and the observations used, the type II test of each covariate,
-#' the coefficient of each covariate on each part with every row shown, and
-#' the reference level of each factor that has one.
+#' the total and the observations used, the type III test of each covariate,
+#' the coefficient of each covariate on each part with every row shown, the
+#' reference level of each factor that has one, and for a fit with `random`
+#' the share of the total variance at each grouping level.
 #'
 #' @param x A `summary_comp_dv` object, as returned by [summary.comp_dv()].
 #' @param ... Unused; present for S3 consistency.
@@ -224,18 +279,35 @@ summary.comp_dv <- function(object, conf_level = 0.95, ratio = FALSE, ...) {
 #'   formatted `gt` tables.
 #' @export
 print.summary_comp_dv <- function(x, ...) {
-  dropped <- if (x$n_dropped > 0) {
+  multilevel <- !is.null(x$random)
+  dropped <- if (x$n_dropped > 0 && multilevel) {
+    glue::glue(", {x$n_dropped} with a missing covariate or grouping value left out")
+  } else if (x$n_dropped > 0) {
     glue::glue(", {x$n_dropped} with a missing covariate left out")
   } else {
     ""
   }
-  print(glue::glue("
+  parts_line <- glue::glue(
+    "{glue::glue_collapse(x$labels, sep = ', ')} (total = {tc_with_units(x$total, x$units)})"
+  )
+  if (multilevel) {
+    print(glue::glue("
+<comp_dv> compositional multivariate linear mixed model
+  Parts: {parts_line}
+  Random intercepts: {x$groups}
+  Observations used: {x$n} compositions ({x$df_residual} denominator degrees of freedom, nlme containment{dropped})
+"))
+    cat("\n")
+    print(glue::glue("Type III tests (joint Wald F): each covariate and the whole composition"))
+  } else {
+    print(glue::glue("
 <comp_dv> compositional multivariate linear model
-  Parts: {glue::glue_collapse(x$labels, sep = ', ')} (total = {tc_with_units(x$total, x$units)})
+  Parts: {parts_line}
   Observations used: {x$n} ({x$df_residual} residual degrees of freedom{dropped})
 "))
-  cat("\n")
-  print(glue::glue("Type II tests (Pillai's trace): each covariate and the whole composition"))
+    cat("\n")
+    print(glue::glue("Type III tests (Pillai's trace): each covariate and the whole composition"))
+  }
   print(x$omnibus, n = Inf)
   cat("\n")
   reading <- if (x$ratio) "ratio" else "coefficient"
@@ -263,6 +335,17 @@ print.summary_comp_dv <- function(x, ...) {
       "The rows of a covariate in an interaction give its effect where the other covariate is 0 or at its reference level, for a factor with treatment contrasts."
     ))
   }
+  if (multilevel) {
+    vs <- x$variance_share
+    where <- ifelse(vs$level == "residual", "within compositions (residual)",
+                    glue::glue("between {vs$level} groups"))
+    pct <- format(round(100 * vs$share, 1), nsmall = 1, trim = TRUE)
+    cat("\n")
+    print(glue::glue(
+      "Share of the composition's total variance (trace of each covariance matrix over the sum of all traces)"
+    ))
+    print(glue::glue("  {where}: {pct}%"))
+  }
   invisible(x)
 }
 
@@ -275,20 +358,36 @@ print.summary_comp_dv <- function(x, ...) {
 # no builder depends on a shared helper for it. Do not "de-duplicate" it.
 tc_pub_ready_comp_dv <- function(x, digits = 2) {
   om <- x$omnibus
-  om_disp <- tibble::tibble(
-    term = om$term,
-    statistic = tc_fmt(om$statistic, digits),
-    approx_F = tc_fmt(om$approx_F, digits),
-    df = glue::glue("{om$num_df}, {om$den_df}"),
-    p.value = format.pval(om$p.value, digits = 3, eps = 0.001)
-  )
-  omnibus <- gt::gt(om_disp) |>
-    gt::cols_label(term = "Covariate", statistic = "Pillai's trace",
-                   approx_F = "F", df = "df", p.value = "p-value") |>
+  if (identical(x$test, "Wald")) {
+    om_disp <- tibble::tibble(
+      term = om$term,
+      F = tc_fmt(om$F, digits),
+      df = glue::glue("{om$num_df}, {om$den_df}"),
+      p.value = format.pval(om$p.value, digits = 3, eps = 0.001)
+    )
+    omnibus <- gt::gt(om_disp) |>
+      gt::cols_label(term = "Covariate", F = "F", df = "df",
+                     p.value = "p-value") |>
+      gt::tab_source_note(
+        "Joint Wald F tests of each covariate on every coordinate, with the denominator degrees of freedom of nlme (containment)."
+      )
+  } else {
+    om_disp <- tibble::tibble(
+      term = om$term,
+      statistic = tc_fmt(om$statistic, digits),
+      approx_F = tc_fmt(om$approx_F, digits),
+      df = glue::glue("{om$num_df}, {om$den_df}"),
+      p.value = format.pval(om$p.value, digits = 3, eps = 0.001)
+    )
+    omnibus <- gt::gt(om_disp) |>
+      gt::cols_label(term = "Covariate", statistic = "Pillai's trace",
+                     approx_F = "F", df = "df", p.value = "p-value") |>
+      gt::tab_source_note("Multivariate tests by Pillai's trace, with the approximate F.")
+  }
+  omnibus <- omnibus |>
     gt::cols_align(align = "left", columns = "term") |>
-    gt::tab_header(title = "Type II tests",
-                   subtitle = "Each covariate and the whole composition") |>
-    gt::tab_source_note("Multivariate tests by Pillai's trace, with the approximate F.")
+    gt::tab_header(title = "Type III tests",
+                   subtitle = "Each covariate and the whole composition")
 
   pp <- x$per_part
   parts <- x$parts

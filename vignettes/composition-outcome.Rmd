@@ -49,7 +49,7 @@ summary(object = fit)
 
 In the first table, the BMI z-score is strongly associated with how the day is
 spent (Pillai's trace 0.496, $p < 0.001$), whereas sex and region show no
-evidence of an association (both $p > 0.2$). These are type II tests on
+evidence of an association (both $p > 0.2$). These are type III tests on
 Pillai's (1955) trace (Fox & Weisberg, 2019; Olson, 1974), and none of them
 depends on the order of the parts or on the ILR basis.
 
@@ -99,7 +99,7 @@ ct_region
 
 The only difference whose interval excludes zero is LPA in region B, 29.3
 minutes a day more than in region A. The lower limit of its percent interval
-is 0.7%. With no evidence from the type II test of region, and no adjustment
+is 0.7%. With no evidence from the type III test of region, and no adjustment
 of these intervals for multiple comparisons, we would not make much of it.
 
 Read the minutes for the size of a difference and the percent for whether a
@@ -165,7 +165,7 @@ returns invisibly.
 ## Publication tables
 
 To tabulate the summary for a manuscript, pass it to `pub_ready()`. It returns
-two tables, `omnibus` for the type II tests and `per_part` for the
+two tables, `omnibus` for the type III tests and `per_part` for the
 coefficients. The coefficient table has one column per part:
 
 ```{r pub-ready, eval = requireNamespace("gt", quietly = TRUE)}
@@ -188,16 +188,98 @@ summary(object = fit_int)$omnibus
 ```
 
 The interaction of sex and `zbmi` adds little here (Pillai's trace 0.005,
-$p = 0.693$), and the other tests barely move. The same model can be written as
+$p = 0.693$). The same model can be written as
 `covariates = c("sex * zbmi", "region")`. In a model with an interaction, the
 per-part rows of `sex` give its effect at `zbmi = 0`, and those of `zbmi` its
-effect in females, the reference level of `sex`.
+effect in females, the reference level of `sex`. The tests of `sex` and `zbmi`
+are read the same way, so the trace of `zbmi`, 0.354, is not comparable with
+the 0.496 of the model without the interaction. The test of the interaction
+does not depend on how `sex` is coded.
 
 When the covariate you compare interacts with another, the predictions are
 averaged over the other covariate's levels, or held at its mean, and a message
 says so. With `fit_int`,
 `predict_contrast(object = fit_int, covariate = "zbmi")` averages over the two
 sexes. To compare `zbmi` within each sex, pass `by = "sex"`.
+
+## Repeated measures and clustered data
+
+The models above take the rows as independent, one composition per
+participant. When the same person is measured more than once, or participants
+are sampled within schools, the compositions of one group are correlated and
+those tests are too optimistic. For such data, name the grouping columns in
+`random`. Each grouping level then gets one random intercept per coordinate,
+with a free covariance matrix, and the residuals of one composition get a free
+covariance matrix of their own. This is the multivariate linear mixed model of
+Miatke et al. (2026), fitted with the `nlme` package.
+
+The `timeuse_waves` data hold the simulated compositions of 240 children in 20
+schools, each measured at up to three waves. To give each child a random
+intercept, we pass `random = "id"`:
+
+```{r fit-waves, eval = requireNamespace("nlme", quietly = TRUE)}
+cw <- declare_composition(
+  data    = timeuse_waves,
+  parts   = c("MVPA", "LPA", "SB", "SPT"),
+  closure = 1440,
+  units   = "min/day"
+)
+fit_w <- comp_dv(comp = cw, covariates = c("wave", "sex", "zbmi"),
+                 random = "id")
+summary(object = fit_w)
+```
+
+All three covariates are associated with the composition, wave most clearly
+($F = 18.1$ on 6 and 1696 degrees of freedom). The denominator degrees of
+freedom are one number from `nlme`, close to the number of stacked rows,
+whether a covariate varies within a child, as `wave` does, or only between
+children, as `sex` and `zbmi` do. The tests and the intervals are therefore
+close to large-sample ones. That suits 240 children but is too generous when
+a level has few groups. In the last lines, 62.7% of the composition's total
+variance lies between children and 37.3% within them. Like the tests, these
+shares do not depend on the order of the parts.
+
+Predictions and contrasts take the same arguments as for the linear fit. Here
+we compare each wave with the first:
+
+```{r contrast-waves, eval = requireNamespace("nlme", quietly = TRUE)}
+predict_contrast(object = fit_w, covariate = "wave")
+```
+
+By the third wave, the children spend 70.8 more minutes a day in SB than at the
+first, taken from sleep and LPA.
+
+For children within schools, name the levels outermost first. This fit takes
+about ten seconds:
+
+```{r fit-schools, eval = requireNamespace("nlme", quietly = TRUE)}
+fit_s <- comp_dv(comp = cw, covariates = c("wave", "sex", "zbmi"),
+                 random = c("school", "id"))
+summary(object = fit_s)$variance_share
+```
+
+Now 10.7% of the total variance lies between schools, and the share between
+children falls to 52.1% (62.7% in the model with children only).
+
+To check a multilevel fit, pass it to `fit_check()` as before. The checks of
+the linear fit are applied to the residuals within each composition, and again
+to the estimated random intercepts of each grouping level, one row per group.
+The estimated intercepts are shrunk towards zero, so their checks find gross
+departures and outlying groups only.
+
+The model has random intercepts only, with no random slopes, and its levels
+must be nested: each child belongs to one school. The residual covariance
+matrix is the same at every occasion, and the compositions of one child are
+correlated only through the child's random intercepts, with no serial
+correlation between waves. If the change over time varies between children, or
+close waves are more alike than distant ones, the model does not represent it.
+
+With few groups, such as a handful of schools, the fit can end on the boundary,
+with a correlation of +1 or -1 or a variance near zero. `nlme` returns such a
+fit without a warning, and `print(x = fit_s)` shows the estimated standard
+deviations and correlations. In that case, enter the grouping as a factor
+covariate instead, as in `covariates = c("wave", "sex", "zbmi", "school")`,
+and keep `random` for the level with many groups.
 
 ## References
 
@@ -214,6 +296,11 @@ ed.). Sage.
 
 Mardia, K. V. (1970). Measures of multivariate skewness and kurtosis with
 applications. *Biometrika*, 57, 519-530.
+
+Miatke, A., Stanford, T., Olds, T., Fraysse, F., Maher, C., Martín-Fernández,
+J. A., & Dumuid, D. (2026). When the outcome is compositional: A method for
+conducting compositional response linear mixed models for physical activity,
+sedentary behaviour and sleep research. *PLOS ONE*, 21, e0340373.
 
 Olson, C. L. (1974). Comparative robustness of six tests in multivariate
 analysis of variance. *Journal of the American Statistical Association*, 69,

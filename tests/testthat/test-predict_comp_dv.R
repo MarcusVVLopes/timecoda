@@ -414,3 +414,113 @@ test_that("character, logical and intercept-free covariates compare as their fac
   expect_equal(predict_contrast(f0, "sex")$contrasts,
                predict_contrast(f1, "sex")$contrasts, tolerance = 1e-10)
 })
+
+# A fit with random -------------------------------------------------------------
+
+if (requireNamespace("nlme", quietly = TRUE)) {
+  w_parts <- c("SPT", "SB", "LPA", "MVPA")
+  fit_w <- comp_dv(declare_composition(timeuse_waves, w_parts, closure = 1440),
+                   covariates = c("wave", "sex", "zbmi"), random = "id")
+}
+
+# The closed composition at pivot coordinates `z`, and the fixed-effect rows of
+# the equal-weight grid of one sex level: wave averaged, zbmi at its mean.
+w_closed <- function(z) {
+  z <- matrix(z, nrow = 1, dimnames = list(NULL, paste0("ilr", 1:3)))
+  x <- as.matrix(robCompositions::pivotCoordInv(z))
+  as.vector(x / sum(x) * 1440)
+}
+w_rows <- function(sex) {
+  b <- nlme::fixef(fit_w$model)
+  zbar <- mean(timeuse_waves$zbmi)
+  l <- matrix(0, 3, length(b), dimnames = list(NULL, names(b)))
+  for (j in 1:3) {
+    pre <- paste0("coordilr", j)
+    l[j, pre] <- 1
+    l[j, paste0(pre, c(":waveT2", ":waveT3"))] <- 1 / 3
+    l[j, paste0(pre, ":sexmale")] <- as.numeric(sex == "male")
+    l[j, paste0(pre, ":zbmi")] <- zbar
+  }
+  l
+}
+
+test_that("a fit with random predicts the fixed-effect composition, with nlme's df", {
+  skip_if_not_installed("nlme")
+  pr <- predict_composition(fit_w, "sex")$predictions
+  b <- nlme::fixef(fit_w$model)
+  v <- stats::vcov(fit_w$model)
+  q <- stats::qt(0.975, min(fit_w$model$fixDF$X))
+  for (g in c("female", "male")) {
+    l <- w_rows(g)
+    z <- drop(l %*% b)
+    est <- w_closed(z)
+    jac <- matrix(0, 4, 3)
+    for (j in 1:3) {
+      e <- rep(0, 3)
+      e[j] <- 1e-6
+      jac[, j] <- (log(w_closed(z + e)) - log(w_closed(z - e))) / 2e-6
+    }
+    se <- sqrt(diag(jac %*% l %*% v %*% t(l) %*% t(jac)))
+    rows <- pr[pr$sex == g, ]
+    expect_equal(rows$estimate, est, tolerance = 1e-10)
+    expect_equal(rows$conf.low, exp(log(est) - q * se), tolerance = 1e-6)
+    expect_equal(rows$conf.high, exp(log(est) + q * se), tolerance = 1e-6)
+  }
+})
+
+test_that("leaving out emmeans' nesting note changes no number", {
+  skip_if_not_installed("nlme")
+  quiet <- emmeans::ref_grid(fit_w$model, nesting = NULL)
+  noted <- suppressMessages(emmeans::ref_grid(fit_w$model))
+  expect_identical(summary(quiet)$prediction, summary(noted)$prediction)
+  expect_identical(stats::vcov(quiet), stats::vcov(noted))
+  expect_identical(summary(quiet)$df, summary(noted)$df)
+  expect_no_message(predict_composition(fit_w, "wave"))
+})
+
+test_that("a factor contrast of a fit with random is the difference of its predictions", {
+  skip_if_not_installed("nlme")
+  pr <- predict_composition(fit_w, "sex")$predictions
+  co <- predict_contrast(fit_w, "sex")$contrasts
+  expect_equal(co$estimate,
+               pr$estimate[pr$sex == "male"] - pr$estimate[pr$sex == "female"],
+               tolerance = 1e-10)
+  expect_equal(co$pct,
+               100 * (pr$estimate[pr$sex == "male"] / pr$estimate[pr$sex == "female"] - 1),
+               tolerance = 1e-10)
+})
+
+test_that("a numeric contrast of a fit with random compares one unit above the mean", {
+  skip_if_not_installed("nlme")
+  res <- predict_contrast(fit_w, "zbmi")
+  zbar <- mean(timeuse_waves$zbmi)
+  pr <- predict_composition(fit_w, "zbmi", at = list(zbmi = c(zbar, zbar + 1)))$predictions
+  expect_identical(unique(res$contrasts$contrast), "1.254 - 0.2538")
+  expect_equal(zbar, 0.2538, tolerance = 1e-3)
+  expect_equal(res$contrasts$estimate,
+               pr$estimate[5:8] - pr$estimate[1:4], tolerance = 1e-10)
+})
+
+test_that("the prints of a fit with random name nlme's degrees of freedom", {
+  skip_if_not_installed("nlme")
+  df <- min(fit_w$model$fixDF$X)
+  line <- paste0("(", df, " degrees of freedom, nlme containment)")
+  expect_true(any(grepl(line, capture.output(print(predict_composition(fit_w, "sex"))),
+                        fixed = TRUE)))
+  expect_true(any(grepl(line, capture.output(print(predict_contrast(fit_w, "zbmi"))),
+                        fixed = TRUE)))
+})
+
+test_that("a fit with random still refuses several values for a held covariate", {
+  skip_if_not_installed("nlme")
+  expect_error(predict_composition(fit_w, "sex", at = list(zbmi = c(0, 1))),
+               "more\\s+than\\s+one\\s+value")
+  expect_error(predict_contrast(fit_w, "sex", at = list(wave = c("T1", "T2"))),
+               "more\\s+than\\s+one\\s+value")
+})
+
+test_that("plot() draws the predictions and contrasts of a fit with random", {
+  skip_if_not_installed("nlme")
+  expect_s3_class(plot(predict_composition(fit_w, "wave")), "patchwork")
+  expect_s3_class(plot(predict_contrast(fit_w, "sex")), "ggplot")
+})

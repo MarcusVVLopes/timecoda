@@ -39,7 +39,8 @@ the effect, flagged \code{*} below \code{p_flag}, and its confidence interval
 under a column spanner for each \code{delta}; a \code{by} grouping or a
 multinomial outcome adds a column).}
 \item{\code{summary_comp_dv}}{\code{omnibus} (one row per term, with its
-Pillai's trace, F statistic, degrees of freedom and p-value) and
+Pillai's trace, F statistic, degrees of freedom and p-value; for a fit
+with \code{random}, its joint Wald F, degrees of freedom and p-value) and
 \code{per_part} (one row per coefficient and one column per part, headed
 "\verb{<label>} vs remaining" with the part's display label, each cell the
 estimate and its confidence interval; a factor with a reference level

@@ -56,6 +56,15 @@
 #'       than parts minus one), the Mardia rows and the plot are left out with
 #'       a note, and the outlier row likewise when the robust distances cannot
 #'       be computed.}
+#'     \item{`comp_dv` with `random` (\pkg{nlme})}{the same checks, first on
+#'       the raw residuals within each composition (one row per composition),
+#'       then on the estimated random intercepts of each grouping level (one
+#'       row per group), with one Q-Q plot each. A level with fewer groups than
+#'       parts is left out with a note, and its outlier row below
+#'       `2 * (D - 1)` groups. The estimated random intercepts are shrunk
+#'       towards zero, the more so in small groups, so their spread is smaller
+#'       than that of the true group effects, and the tests on them are
+#'       approximate.}
 #'   }
 #'   For a [comp_iv()] fit, the header of the printed report carries one line
 #'   on the fit's convergence (`Convergence: converged` or
@@ -91,14 +100,20 @@
 #'       with columns `.row`, `distance`, `limit` and `is_outlier`; `NULL`
 #'       when the row is left out) and the points of the Q-Q plot (`qq`, with
 #'       columns `.row`, `distance2` and `expected`; `NULL` when the plot is
-#'       left out). It is `NULL` for `clmm`, `mblogit` and `coxme` fits. The
+#'       left out). With `random`, it also holds `levels`, one list per
+#'       grouping level with the matrix of estimated random intercepts
+#'       (`intercepts`) and the tables `outliers` and `qq`, with the group's
+#'       label, `.group`, in place of `.row` (`NULL` for a level left out).
+#'       It is `NULL` for `clmm`, `mblogit` and `coxme` fits. The
 #'       diagnostic plot is drawn as a side effect of `plot = TRUE` and is not
 #'       returned; `plot(x$raw)` re-draws it for the \pkg{DHARMa} and
 #'       `cox.zph` backends only.}
 #'     \item{`note`}{an explanatory note, or `NULL`.}
 #'     \item{`backend`}{the backend used: `"dharma"`, `"coxzph"`,
-#'       `"ordinal"`, `"robust"`, `"robust_mixed"`, `"limited"` or `"mlm"`.}
-#'     \item{`model_type`}{the model class, `"mlm"` for a [comp_dv()] fit.}
+#'       `"ordinal"`, `"robust"`, `"robust_mixed"`, `"limited"`, `"mlm"` or
+#'       `"nlme"` (a [comp_dv()] fit with `random`).}
+#'     \item{`model_type`}{the model class, `"mlm"` for a [comp_dv()] fit,
+#'       `"lme"` for one with `random`.}
 #'     \item{`convergence`}{for a [comp_iv()] fit, the fit's convergence
 #'       state as [comp_iv()] stores it: a one-row tibble with `converged`
 #'       (`TRUE`, `FALSE`, or `NA` when the backend reports none), `singular`
@@ -203,9 +218,46 @@ fit_check.comp_iv <- function(object, plot = TRUE, ...) {
 #' @rdname fit_check
 #' @export
 fit_check.comp_dv <- function(object, plot = TRUE, ...) {
-  res <- tc_check_mlm(object$model, plot = plot)
-  new_fit_check(res, backend = "mlm", model_type = "mlm", display = plot,
-                label = "multivariate linear model (comp_dv)")
+  if (is.null(object$random)) {
+    res <- tc_check_mlm(stats::residuals(object$model), plot = plot)
+    return(new_fit_check(res, backend = "mlm", model_type = "mlm", display = plot,
+                         label = "multivariate linear model (comp_dv)"))
+  }
+  # A multilevel fit: the raw residuals within each composition (the stacked
+  # rows reshaped by composition, in the order comp_dv() stacked them), then
+  # each level's estimated random intercepts, a level being left out below
+  # D groups (Mardia) and its outlier row below 2(D - 1) groups.
+  model <- object$model
+  coords <- tc_coord_names(length(object$parts))
+  q <- length(coords)
+  r <- stats::residuals(model, level = length(object$random))
+  resid <- matrix(as.numeric(r), ncol = q, byrow = TRUE,
+                  dimnames = list(rownames(object$data), coords))
+  res <- tc_check_mlm(resid, plot = plot)
+  re <- nlme::ranef(model)
+  if (is.data.frame(re)) re <- list(re)
+  names(re) <- object$random
+  by_level <- purrr::imap(re, function(m, lev) {
+    m <- as.matrix(m)
+    colnames(m) <- coords
+    if (nrow(m) < q + 1) {
+      return(list(
+        tests = tc_check_tibble(character(0)), raw = NULL,
+        note = glue::glue(
+          "Rows of the {lev} intercepts omitted: {nrow(m)} groups, and the Mardia rows need at least {q + 1}."
+        )
+      ))
+    }
+    tc_check_mlm(m, plot = plot, level = lev, outliers = nrow(m) >= 2 * q)
+  })
+  notes <- unlist(c(res$note, purrr::map(by_level, "note")))
+  res <- list(
+    tests = dplyr::bind_rows(c(list(res$tests), unname(purrr::map(by_level, "tests")))),
+    raw = c(res$raw, list(levels = purrr::map(by_level, "raw"))),
+    note = if (length(notes) > 0) paste(notes, collapse = " ")
+  )
+  new_fit_check(res, backend = "nlme", model_type = "lme", display = plot,
+                label = "multivariate linear mixed model (comp_dv)")
 }
 
 # Constructor + print ----------------------------------------------------------
@@ -415,80 +467,124 @@ tc_check_limited <- function(object) {
   list(tests = tests, raw = NULL, note = note)
 }
 
-# The multivariate linear model of comp_dv(): the residual matrix is checked as
-# one sample, so no row depends on the ILR basis or the order of the parts.
-# Mardia's skewness and kurtosis, a robust outlier count, and one chi-square
-# Q-Q plot of the squared Mahalanobis distances. A row that cannot be computed
-# (singular covariance, too few rows) is left out with a note.
-tc_check_mlm <- function(model, plot = TRUE) {
-  resid <- stats::residuals(model)
-  p <- ncol(resid)
-  mard <- tryCatch(tc_mardia(resid), error = identity)
-  # The residuals are already ILR coordinates, hence coda = FALSE. A warning
-  # from the MCD fit (too few rows) omits the row, as an error does.
-  outl <- tc_with_seed(tryCatch({
-    res <- robCompositions::outCoDa(resid, quantile = 0.975, coda = FALSE)
-    if (anyNA(res$mahalDist)) {
-      cli::cli_abort("the robust covariance estimate is singular")
-    }
-    res
-  }, error = identity, warning = identity))
+# The multivariate checks of comp_dv(): a matrix of residuals in ILR
+# coordinates is checked as one sample, so no row depends on the ILR basis or
+# the order of the parts. Mardia's skewness and kurtosis, a robust outlier
+# count, and one chi-square Q-Q plot of the squared Mahalanobis distances. A
+# row that cannot be computed (singular covariance, too few rows) is left out
+# with a note. With `level`, `x` holds a grouping level's estimated random
+# intercepts, one row per group: the rows, the note and the plot name it, the
+# tables carry `.group` (the group's label) in place of `.row`, and
+# `outliers = FALSE` leaves the outlier row out with a note.
+tc_check_mlm <- function(x, plot = TRUE, level = NULL, outliers = TRUE) {
+  p <- ncol(x)
+  intercepts <- !is.null(level)
+  what <- if (intercepts) glue::glue("the {level} random intercepts") else "the residuals"
+  id <- if (intercepts) {
+    list(.group = rownames(x))
+  } else {
+    # The residual rows are named by their input row, so a row the model left
+    # out (a missing covariate) keeps every later `.row` aligned.
+    list(.row = as.integer(rownames(x)))
+  }
+  check <- if (intercepts) {
+    c(glue::glue("Mardia skewness ({level} intercepts)"),
+      glue::glue("Mardia kurtosis ({level} intercepts)"),
+      glue::glue("Outlying {level} groups"))
+  } else {
+    c("Mardia skewness", "Mardia kurtosis", "Residual outliers")
+  }
+  mard <- tryCatch(tc_mardia(x), error = identity)
+  # The rows are already ILR coordinates, hence coda = FALSE. A warning from
+  # the MCD fit (too few rows) omits the row, as an error does.
+  outl <- if (outliers) {
+    tc_with_seed(tryCatch({
+      res <- robCompositions::outCoDa(x, quantile = 0.975, coda = FALSE)
+      if (anyNA(res$mahalDist)) {
+        cli::cli_abort("the robust covariance estimate is singular")
+      }
+      res
+    }, error = identity, warning = identity))
+  }
 
   notes <- NULL
   qq <- NULL
   if (inherits(mard, "condition")) {
-    notes <- paste0(
-      "Mardia rows and plot omitted: the residual covariance is singular (",
-      conditionMessage(mard), ")."
-    )
+    notes <- if (intercepts) {
+      glue::glue(
+        "Mardia rows and plot of {what} omitted: their covariance is singular ({conditionMessage(mard)})."
+      )
+    } else {
+      paste0(
+        "Mardia rows and plot omitted: the residual covariance is singular (",
+        conditionMessage(mard), ")."
+      )
+    }
     tests <- tc_check_tibble(character(0))
   } else {
     tests <- tc_check_tibble(
-      check = c("Mardia skewness", "Mardia kurtosis"),
+      check = check[1:2],
       statistic = c(mard$skew_stat, mard$kurt_stat),
       df = c(mard$skew_df, NA_real_),
       p.value = c(mard$skew_p, mard$kurt_p)
     )
     # Ordered squared distances against chi-square quantiles on D - 1 df.
     ord <- order(mard$distance2)
-    qq <- tibble::tibble(
-      .row = as.integer(rownames(resid))[ord],
-      distance2 = mard$distance2[ord],
-      expected = stats::qchisq(stats::ppoints(nrow(resid)), df = p)
+    qq <- dplyr::bind_cols(
+      tibble::as_tibble(purrr::map(id, function(v) v[ord])),
+      tibble::tibble(
+        distance2 = mard$distance2[ord],
+        expected = stats::qchisq(stats::ppoints(nrow(x)), df = p)
+      )
     )
   }
-  outliers <- NULL
-  if (inherits(outl, "condition")) {
-    notes <- c(notes, paste0(
-      "Residual outlier row omitted: outCoDa() could not compute robust distances (",
-      conditionMessage(outl), ")."
+  out_tab <- NULL
+  if (!outliers) {
+    notes <- c(notes, glue::glue(
+      "Outlying {level} groups row omitted: {nrow(x)} groups, and the robust distances need at least {2 * p}."
     ))
+  } else if (inherits(outl, "condition")) {
+    notes <- c(notes, if (intercepts) {
+      glue::glue(
+        "Outlying {level} groups row omitted: outCoDa() could not compute robust distances ({conditionMessage(outl)})."
+      )
+    } else {
+      paste0(
+        "Residual outlier row omitted: outCoDa() could not compute robust distances (",
+        conditionMessage(outl), ")."
+      )
+    })
   } else {
-    # The residual rows are named by their input row, so a row the model left
-    # out (a missing covariate) keeps every later `.row` aligned.
-    outliers <- tibble::tibble(
-      .row = as.integer(rownames(resid)),
-      distance = as.numeric(outl$mahalDist),
-      limit = outl$limit,
-      is_outlier = as.logical(outl$outlierIndex)
+    out_tab <- dplyr::bind_cols(
+      tibble::as_tibble(id),
+      tibble::tibble(
+        distance = as.numeric(outl$mahalDist),
+        limit = outl$limit,
+        is_outlier = as.logical(outl$outlierIndex)
+      )
     )
     tests <- dplyr::bind_rows(
       tests,
-      tc_check_tibble("Residual outliers", statistic = sum(outliers$is_outlier))
+      tc_check_tibble(check[3], statistic = sum(out_tab$is_outlier))
     )
   }
   if (isTRUE(plot) && !is.null(qq)) {
     graphics::plot(
       qq$expected, qq$distance2,
       xlab = glue::glue("Chi-square quantile ({p} df)"),
-      ylab = "Squared Mahalanobis distance of the residuals",
-      main = "Chi-square Q-Q plot of the residuals"
+      ylab = glue::glue("Squared Mahalanobis distance of {what}"),
+      main = glue::glue("Chi-square Q-Q plot of {what}")
     )
     graphics::abline(0, 1, lty = 2)
   }
+  raw <- if (intercepts) {
+    list(intercepts = x, outliers = out_tab, qq = qq)
+  } else {
+    list(residuals = x, outliers = out_tab, qq = qq)
+  }
   list(
     tests = tests,
-    raw = list(residuals = resid, outliers = outliers, qq = qq),
+    raw = raw,
     note = if (length(notes) > 0) paste(notes, collapse = " ")
   )
 }

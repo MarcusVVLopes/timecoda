@@ -89,7 +89,8 @@ predictions minus one, with its interval from the log scale. The two
 intervals can disagree on whether a difference excludes zero; whether the
 part differs is read from the percent interval. No interval or difference
 is adjusted for multiple comparisons, and none carries a p-value; the
-tests are in \code{\link[=summary.comp_dv]{summary.comp_dv()}}.
+tests are in \code{\link[=summary.comp_dv]{summary.comp_dv()}}. For a fit with \code{random}, the intervals
+use the denominator degrees of freedom of \pkg{nlme} (see \code{\link[=comp_dv]{comp_dv()}}).
 
 For a numeric covariate, the difference in the composition's units
 depends on the values compared, since the model is linear in the

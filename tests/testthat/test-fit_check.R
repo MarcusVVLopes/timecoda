@@ -340,3 +340,79 @@ test_that("the comp_dv plot is one chi-square Q-Q figure of the squared distance
   grDevices::dev.off()
   expect_length(list.files(dir, pattern = "^page"), 1L)
 })
+
+# comp_dv with random: the multivariate linear mixed model ---------------------
+
+if (requireNamespace("nlme", quietly = TRUE)) {
+  w_parts <- c("SPT", "SB", "LPA", "MVPA")
+  dv_w <- comp_dv(declare_composition(timeuse_waves, w_parts, closure = 1440),
+                  covariates = c("wave", "sex", "zbmi"), random = "id")
+}
+
+test_that("a fit with random gets rows for the residuals and for each level's intercepts", {
+  skip_if_not_installed("nlme")
+  fc <- fit_check(dv_w, plot = FALSE)
+  expect_fit_check(fc, "nlme")
+  expect_identical(fc$model_type, "lme")
+  expect_identical(fc$label, "multivariate linear mixed model (comp_dv)")
+  expect_identical(fc$tests$check, c(
+    "Mardia skewness", "Mardia kurtosis", "Residual outliers",
+    "Mardia skewness (id intercepts)", "Mardia kurtosis (id intercepts)",
+    "Outlying id groups"
+  ))
+  expect_named(fc$raw, c("residuals", "outliers", "qq", "levels"))
+  expect_named(fc$raw$levels$id, c("intercepts", "outliers", "qq"))
+  expect_named(fc$raw$levels$id$qq, c(".group", "distance2", "expected"))
+  expect_null(fc$note)
+  out <- capture.output(print(fc))
+  expect_match(out[1], "<fit_check> multivariate linear mixed model (comp_dv)", fixed = TRUE)
+})
+
+test_that("the residual rows check the raw residuals of each composition", {
+  skip_if_not_installed("nlme")
+  fc <- fit_check(dv_w, plot = FALSE)
+  m <- dv_w$model
+  r <- m$data$ilr - stats::fitted(m, level = 1)
+  expect_identical(dim(fc$raw$residuals), c(650L, 3L))
+  expect_equal(as.vector(t(fc$raw$residuals)), as.numeric(r), tolerance = 1e-12)
+  expect_identical(fc$raw$outliers$.row, seq_len(650))
+})
+
+test_that("the intercept rows are Mardia's statistics of nlme's estimated random intercepts", {
+  skip_if_not_installed("nlme")
+  fc <- fit_check(dv_w, plot = FALSE)
+  u <- as.matrix(nlme::ranef(dv_w$model))
+  expect_equal(unname(fc$raw$levels$id$intercepts), unname(u), tolerance = 1e-12)
+  expect_identical(rownames(fc$raw$levels$id$intercepts), rownames(u))
+  n <- nrow(u)
+  uc <- sweep(u, 2, colMeans(u))
+  z <- uc %*% solve(chol(crossprod(uc) / n))
+  skew <- n * (sum(tcrossprod(z)^3) / n^2) / 6
+  kurt <- (mean(rowSums(z^2)^2) - 15) / sqrt(8 * 15 / n)
+  rows <- fc$tests[4:5, ]
+  expect_equal(rows$statistic, c(skew, kurt), tolerance = 1e-10)
+  expect_equal(rows$df[1], 10)
+})
+
+test_that("a level with few groups is left out with a note: all of it below D, its outlier row below 2(D - 1)", {
+  skip_if_not_installed("nlme")
+  d <- as.data.frame(timeuse_waves)
+  d$active <- d$LPA + d$MVPA
+  few <- function(k) {
+    s <- d[d$school %in% levels(d$school)[seq_len(k)], ]
+    s[c("school", "id")] <- lapply(s[c("school", "id")], droplevels)
+    fit <- comp_dv(declare_composition(s, c("SPT", "SB", "active"), closure = 1440),
+                   covariates = "wave", random = c("school", "id"))
+    fit_check(fit, plot = FALSE)
+  }
+  f2 <- few(2)
+  expect_false(any(grepl("school", f2$tests$check)))
+  expect_match(f2$note, "Rows of the school intercepts omitted: 2 groups", fixed = TRUE)
+  expect_null(f2$raw$levels$school)
+  expect_identical(nrow(f2$raw$levels$id$intercepts), 24L)
+  f3 <- few(3)
+  expect_false("Outlying school groups" %in% f3$tests$check)
+  expect_match(f3$note, "Outlying school groups row omitted: 3 groups", fixed = TRUE)
+  expect_identical(dim(f3$raw$levels$school$intercepts), c(3L, 2L))
+  expect_true("Outlying id groups" %in% f3$tests$check)
+})

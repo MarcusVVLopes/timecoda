@@ -17,9 +17,10 @@
 \description{
 Prints a \code{\link[=summary.comp_dv]{summary.comp_dv()}} object as a text report, automatically at the
 console, as base R's \code{print.summary.lm()} does. The report gives the parts,
-the total and the observations used, the type II test of each covariate,
-the coefficient of each covariate on each part with every row shown, and
-the reference level of each factor that has one.
+the total and the observations used, the type III test of each covariate,
+the coefficient of each covariate on each part with every row shown, the
+reference level of each factor that has one, and for a fit with \code{random}
+the share of the total variance at each grouping level.
 }
 \examples{
 cd <- declare_composition(timeuse, c("MVPA", "LPA", "SB", "SPT"),

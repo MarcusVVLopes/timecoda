@@ -22,9 +22,10 @@ An object of class \code{summary_comp_dv}, printed as a text report by
 \code{\link[=print.summary_comp_dv]{print.summary_comp_dv()}} and passed to \code{\link[=pub_ready]{pub_ready()}} for the \code{gt} tables.
 A list with elements
 \describe{
-\item{\code{omnibus}}{one row per term: \code{term}, \code{statistic} (Pillai's
-trace), \code{approx_F}, \code{num_df}, \code{den_df} and \code{p.value}, as stored by
-\code{\link[=comp_dv]{comp_dv()}}.}
+\item{\code{omnibus}}{one row per term, as stored by \code{\link[=comp_dv]{comp_dv()}}: \code{term},
+\code{statistic} (Pillai's trace), \code{approx_F}, \code{num_df}, \code{den_df} and
+\code{p.value}; for a fit with \code{random}, \code{term}, \code{F}, \code{num_df}, \code{den_df}
+and \code{p.value}.}
 \item{\code{per_part}}{one row per coefficient (other than the intercept) and
 part: \code{term}, \code{level} (the factor level or contrast the coefficient
 belongs to, as \code{lm()} names it; \code{NA} for a numeric term), \code{part},
@@ -34,11 +35,16 @@ belongs to, as \code{lm()} names it; \code{NA} for a numeric term), \code{part},
 level: \code{term} and \code{level}, that reference level.}
 }
 and the metadata \code{parts}, \code{labels}, \code{covariates}, \code{conf_level}, \code{ratio},
-\code{scale} (\code{sqrt((D - 1) / D)}), \code{test}, \code{n}, \code{n_dropped}, \code{df_residual},
-\code{total}, \code{units} and \code{has_interaction}.
+\code{scale} (\code{sqrt((D - 1) / D)}), \code{test} (\code{"Pillai"}, or \code{"Wald"} with
+\code{random}), \code{n}, \code{n_dropped}, \code{df_residual} (with \code{random}, the
+denominator degrees of freedom of \pkg{nlme}), \code{total}, \code{units} and
+\code{has_interaction}. A fit with \code{random} adds \code{random}, \code{groups} (the
+grouping levels and their numbers of groups, as printed) and
+\code{variance_share}, a tibble with one row per grouping level and one for
+the residual: \code{level} and \code{share}.
 }
 \description{
-Tabulates the type II multivariate test of each covariate of a \code{\link[=comp_dv]{comp_dv()}}
+Tabulates the type III multivariate test of each covariate of a \code{\link[=comp_dv]{comp_dv()}}
 fit and each coefficient on each part against the geometric mean of the
 remaining parts, \code{sqrt((D - 1) / D) * log(x_part / g(x_rest))}. Printing the
 result shows a text report, as with \code{\link[=summary.lm]{summary.lm()}}, and \code{\link[=pub_ready]{pub_ready()}} builds
@@ -66,6 +72,15 @@ without an intercept are its levels' own values, with no reference level
 in either case. In a model with an interaction, the rows of a covariate
 that is part of the interaction give its effect where the other covariate
 is 0 or at its reference level, for a factor with treatment contrasts.
+The test of such a covariate in \code{omnibus} is read in the same way.
+
+For a fit with \code{random}, the tests are joint Wald F tests and the
+intervals and p-values use the t distribution on the denominator degrees
+of freedom of \pkg{nlme} (see \code{\link[=comp_dv]{comp_dv()}}). The summary adds the share of
+the composition's total variance at each grouping level: the trace of the
+level's random-intercept covariance matrix over the sum of the traces of
+every level's matrix and of the residual matrix. A trace does not depend
+on the ILR basis, so neither do the shares.
 }
 \examples{
 cd <- declare_composition(timeuse, c("MVPA", "LPA", "SB", "SPT"),

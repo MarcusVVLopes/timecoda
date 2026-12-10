@@ -76,7 +76,10 @@ equal weights, and other numeric covariates are held at their mean, unless
 the log of each part by the delta method, through the derivative of the
 back-transformation. Each part's interval is computed on that log scale
 and is therefore positive. The predicted parts at a level or value sum to
-the closure. No interval is adjusted for multiple comparisons.
+the closure. No interval is adjusted for multiple comparisons. For a fit
+with \code{random}, the predictions are those of the fixed effects, and the
+intervals use the denominator degrees of freedom of \pkg{nlme} (see
+\code{\link[=comp_dv]{comp_dv()}}).
 
 When the covariate predicted interacts with another covariate in the
 model, the predictions are made at the other covariate's mean, or averaged

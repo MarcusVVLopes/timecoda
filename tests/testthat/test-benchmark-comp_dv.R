@@ -2,7 +2,7 @@
 # summary.comp_dv(), predict_composition(), predict_contrast() and fit_check()
 # on a comp_dv fit.
 # Every reference is computed here: hand stats::lm() fits on
-# robCompositions::pivotCoord() coordinates, car::Manova() for the type II
+# robCompositions::pivotCoord() coordinates, car::Manova() for the type III
 # tests, hand equal-weight grids back-transformed with
 # robCompositions::pivotCoordInv(), the delta method by hand and Mardia's
 # statistics by hand.
@@ -104,7 +104,7 @@ test_that("comp_dv coefficients and covariance equal a hand multivariate lm on p
   }
 })
 
-test_that("the type II tests equal car::Manova for additive, interaction and polynomial models", {
+test_that("the type III tests equal car::Manova for additive, interaction and polynomial models", {
   skip_if_not_installed("car")
   pillai <- function(h, e, q, dfe) {
     eig <- Re(eigen(solve(e, h), only.values = TRUE)$values)
@@ -119,9 +119,9 @@ test_that("the type II tests equal car::Manova for additive, interaction and pol
   }
   for (rhs in c(rhs_add, rhs_int, "sex * region + zbmi", "poly(zbmi, 2) + sex")) {
     fit <- comp_dv(cd4, formula = stats::as.formula(paste("ilr() ~", rhs)))
-    cm <- car::Manova(hand_fit(x4, rhs), type = 2)
+    cm <- car::Manova(hand_fit(x4, rhs), type = 3)
     om <- fit$omnibus
-    expect_setequal(om$term, cm$terms)
+    expect_setequal(om$term, setdiff(cm$terms, "(Intercept)"))
     ref <- t(vapply(om$term, function(t) pillai(cm$SSP[[t]], cm$SSPE, cm$df[[t]], cm$error.df),
                     numeric(5)))
     ours <- as.matrix(om[c("statistic", "approx_F", "num_df", "den_df", "p.value")])
@@ -129,7 +129,7 @@ test_that("the type II tests equal car::Manova for additive, interaction and pol
   }
 })
 
-test_that("the type II tests do not depend on the order of the parts", {
+test_that("the type III tests do not depend on the order of the parts", {
   rev_add <- comp_dv(declare_composition(tu, rev(parts), closure = closure),
                      covariates = c("sex", "region", "zbmi"))
   rev_int <- comp_dv(declare_composition(tu, rev(parts), closure = closure),

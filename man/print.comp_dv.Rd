@@ -16,8 +16,9 @@
 }
 \description{
 Prints a \code{\link[=comp_dv]{comp_dv()}} fit: the parts and the total (with its unit label, when
-one was declared), the covariates and the number of observations used,
-followed by the multivariate linear model with its data shown as \code{data}.
+one was declared), the covariates, the grouping levels with their numbers of
+groups (with \code{random}) and the number of observations used, followed by the
+fitted model with its data shown as \code{data}.
 }
 \examples{
 cd <- declare_composition(timeuse, c("MVPA", "LPA", "SB", "SPT"),

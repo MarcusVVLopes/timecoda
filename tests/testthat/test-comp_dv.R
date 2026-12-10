@@ -1,5 +1,5 @@
 # comp_dv(): the composition as the outcome of one multivariate linear model
-# on the pivot coordinates, with type II Pillai tests of each covariate.
+# on the pivot coordinates, with type III Pillai tests of each covariate.
 
 parts <- c("MVPA", "LPA", "SB", "SPT")
 cd <- declare_composition(timeuse, parts, closure = 1440, units = "min/day")
@@ -69,9 +69,64 @@ test_that("omnibus has one row per term with Pillai's trace, F, both df and p", 
   expect_true(all(fit$omnibus$p.value > 0 & fit$omnibus$p.value <= 1))
 })
 
+test_that("beside an interaction, a main-effect row tests the model as fitted", {
+  # Type III: the row of sex drops the sexmale columns only, so it depends on
+  # where zbmi is 0; the row of the interaction does not.
+  d <- timeuse
+  d$zc <- d$zbmi - 1
+  fz <- comp_dv(declare_composition(d, parts, closure = 1440), covariates = "sex * zc")
+  fi <- comp_dv(cd, covariates = "sex * zbmi")
+  y <- stats::model.response(stats::model.frame(fi$model))
+  hand <- stats::lm(y ~ sex * zbmi, data = timeuse)
+  x <- stats::model.matrix(hand)
+  red <- stats::lm(y ~ 0 + x[, colnames(x) != "sexmale"])
+  tab <- stats::anova(red, hand, test = "Pillai")
+  expect_equal(fi$omnibus$statistic[1], tab[["Pillai"]][2], tolerance = 1e-10)
+  expect_gt(abs(fz$omnibus$statistic[1] - fi$omnibus$statistic[1]), 1e-3)
+  expect_equal(fz$omnibus$statistic[3], fi$omnibus$statistic[3], tolerance = 1e-10)
+})
+
 test_that("an additive and an interaction model fit with no warning", {
   expect_no_warning(comp_dv(cd, covariates = c("sex", "region", "zbmi")))
   expect_no_warning(comp_dv(cd, covariates = c("sex * zbmi", "region")))
+})
+
+test_that("a term whose columns are all aliased gets an NA row and one warning naming it", {
+  catch <- function(expr) {
+    msgs <- character()
+    value <- withCallingHandlers(expr, warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    list(value = value, warnings = msgs)
+  }
+  d <- timeuse
+  d$zb2 <- 2 * d$zbmi
+  d$r2 <- as.numeric(d$region == levels(factor(d$region))[2])
+  cd2 <- declare_composition(d, parts, closure = 1440)
+
+  # Two terms: each is spanned by the other.
+  two <- catch(comp_dv(cd2, covariates = c("zbmi", "zb2", "sex")))
+  expect_length(two$warnings, 1L)
+  expect_match(two$warnings, "columns of `zbmi` and `zb2` are aliased", fixed = TRUE)
+  expect_match(two$warnings, "their type III tests cannot", fixed = TRUE)
+  om <- two$value$omnibus
+  expect_true(all(is.na(unlist(om[1:2, -1]))))
+  expect_false(any(is.nan(unlist(om[, -1]))))
+  expect_false(anyNA(unlist(om[3, -1])))
+
+  # One term: r2 is spanned by region, but region is not spanned by r2.
+  one <- catch(comp_dv(cd2, covariates = c("region", "r2")))
+  expect_length(one$warnings, 1L)
+  expect_match(one$warnings, "columns of `r2` are aliased", fixed = TRUE)
+  expect_match(one$warnings, "its type III test cannot", fixed = TRUE)
+  om <- one$value$omnibus
+  expect_true(all(is.na(unlist(om[2, -1]))))
+  expect_false(anyNA(unlist(om[1, -1])))
+
+  out <- capture.output(print(summary(two$value)))
+  expect_false(any(grepl("NaN", out, fixed = TRUE)))
+  expect_true(any(grepl("zb2 +NA +NA +NA +NA +NA", out)))
 })
 
 test_that("omnibus does not change with the order of the parts", {
@@ -129,9 +184,12 @@ test_that("a formula with ilr() on the right, or without it on the left, is refu
 })
 
 test_that("a formula with an interaction and poly() fits, from the data only", {
-  fp <- comp_dv(cd, formula = ilr() ~ sex * zbmi + poly(zbmi, 2))
+  # The linear column of poly(zbmi, 2) spans zbmi, so zbmi has no test of its own.
+  expect_warning(fp <- comp_dv(cd, formula = ilr() ~ sex * zbmi + poly(zbmi, 2)),
+                 "columns of `zbmi` are aliased", fixed = TRUE)
   expect_identical(fp$omnibus$term, c("sex", "zbmi", "poly(zbmi, 2)", "sex:zbmi"))
-  expect_true(all(is.finite(fp$omnibus$statistic)))
+  expect_true(all(is.finite(fp$omnibus$statistic[-2])))
+  expect_true(is.na(fp$omnibus$statistic[2]))
   # A vector in the caller's environment is not a column, so it cannot enter.
   extra <- stats::rnorm(nrow(timeuse))
   expect_error(comp_dv(cd, formula = ilr() ~ sex + extra), "extra")

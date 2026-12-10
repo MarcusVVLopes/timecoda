@@ -141,9 +141,10 @@ reference:
   - variation_matrix
 
 - title: Data
-  desc: Example dataset shipped with the package.
+  desc: Example datasets shipped with the package.
   contents:
   - timeuse
+  - timeuse_waves
 
 - title: Package overview
   contents:

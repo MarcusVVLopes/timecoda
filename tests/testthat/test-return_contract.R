@@ -177,3 +177,19 @@ test_that("plot() of a predict_contrast() result returns its ggplot invisibly", 
   expect_false(res$visible)
   expect_s3_class(res$value, "ggplot")
 })
+
+test_that("a comp_dv fit with random keeps the same return contract", {
+  skip_if_not_installed("nlme")
+  dvw <- comp_dv(declare_composition(timeuse_waves, c("SPT", "SB", "LPA", "MVPA"),
+                                     closure = 1440),
+                 covariates = c("wave", "sex"), random = "id")
+  utils::capture.output(shown <- withVisible(print(dvw)))
+  expect_false(shown$visible)
+  expect_true(withVisible(summary(dvw))$visible)
+  expect_false(withVisible(fit_check(dvw, plot = FALSE))$visible)
+  res <- withVisible(predict_contrast(dvw, "sex"))
+  expect_true(res$visible)
+  expect_named(res$value, c("contrasts", "fit"))
+  expect_named(fit_check(dvw, plot = FALSE), c("tests", "raw", "note", "backend",
+                                               "model_type", "convergence", "label"))
+})

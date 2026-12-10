@@ -45,7 +45,8 @@
 #'       under a column spanner for each `delta`; a `by` grouping or a
 #'       multinomial outcome adds a column).}
 #'     \item{`summary_comp_dv`}{`omnibus` (one row per term, with its
-#'       Pillai's trace, F statistic, degrees of freedom and p-value) and
+#'       Pillai's trace, F statistic, degrees of freedom and p-value; for a fit
+#'       with `random`, its joint Wald F, degrees of freedom and p-value) and
 #'       `per_part` (one row per coefficient and one column per part, headed
 #'       "`<label>` vs remaining" with the part's display label, each cell the
 #'       estimate and its confidence interval; a factor with a reference level
