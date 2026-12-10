@@ -161,7 +161,7 @@ compositional approach. \emph{Chemometrics and Intelligent Laboratory Systems},
 \code{\link[=summary.compD]{summary.compD()}} and \code{\link[=plot.compD]{plot.compD()}} to describe and visualize the
 object; \code{\link[=comp_impute]{comp_impute()}} and \code{\link[=comp_outliers]{comp_outliers()}} for the zero-imputation and
 outlier-detection steps on their own; \code{\link[=comp_iv]{comp_iv()}} to model it as a
-predictor of an outcome.
+predictor of an outcome, and \code{\link[=comp_dv]{comp_dv()}} to model it as the outcome.
 
 Other declare and describe composition:
 \code{\link[=comp_impute]{comp_impute()}},

@@ -139,7 +139,7 @@
 #' @seealso [summary.compD()] and [plot.compD()] to describe and visualize the
 #'   object; [comp_impute()] and [comp_outliers()] for the zero-imputation and
 #'   outlier-detection steps on their own; [comp_iv()] to model it as a
-#'   predictor of an outcome.
+#'   predictor of an outcome, and [comp_dv()] to model it as the outcome.
 #' @family declare and describe composition
 #' @export
 declare_composition <- function(data, parts, closure = 1, labels = NULL,

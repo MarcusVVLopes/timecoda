@@ -305,5 +305,8 @@ and fear of falling in older adults. *Scientific Reports*, 15, 24729.
   the search reads, and the fitted surface.
 - `vignette("composition-variable", package = "timecoda")`: declaring and
   describing a composition in full.
+- `vignette("composition-outcome", package = "timecoda")`: the composition as
+  the outcome of covariates, with predicted compositions and their differences
+  in minutes.
 - `vignette("timecoda", package = "timecoda")`: the whole workflow in one
   analysis.

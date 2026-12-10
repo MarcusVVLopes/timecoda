@@ -32,16 +32,16 @@ transformations, and pivot coordinates).
 library(timecoda)
 ```
 
-Every analysis follows a single pipeline built around two objects: `compD` (a
-validated, closed composition) and `comp_iv` (a regression model with the
-composition as predictor).
+Every analysis starts from one object, `compD` (a validated, closed
+composition), and models it with `comp_iv` (the composition as predictor) or
+`comp_dv` (the composition as outcome).
 
-```{r workflow, echo = FALSE, out.width = "82%", fig.alt = "Flowchart of the timecoda workflow. A data frame with the parts and an outcome enters declare_composition(), which returns a compD object. The compD is described with summary(), plot() and pub_ready(), and modelled as a predictor of an outcome with comp_iv(). A comp_iv() fit leads to fit_check() for diagnostics, to predict_realloc() for reallocation estimates, which are summarized with summary() and pub_ready() and drawn with plot_realloc(), and to optimal_composition() for a search of the fit for the best compositions. A second path, drawn in grey and dashed, would model the composition as the outcome with comp_dv(), described with summary() and plot(). A caption at the bottom explains that grey marks what is planned and not yet implemented."}
+```{r workflow, echo = FALSE, out.width = "82%", fig.alt = "Flowchart of the timecoda workflow. A data frame with the parts and an outcome enters declare_composition(), which returns a compD object. The compD is described with summary(), plot() and pub_ready(), and modelled as a predictor of an outcome with comp_iv(). A comp_iv() fit leads to fit_check() for diagnostics, to predict_realloc() for reallocation estimates, which are summarized with summary() and pub_ready() and drawn with plot_realloc(), and to optimal_composition() for a search of the fit for the best compositions. A second path models the composition as the outcome with comp_dv(), which leads to summary() and pub_ready() for the tests and coefficients, and to predict_composition(), predict_contrast() and plot() for the predicted compositions and their differences."}
 knitr::include_graphics("workflow.svg")
 ```
 
-*(Modelling the composition as the outcome via `comp_dv()` is planned for a
-future release.)*
+To model the composition as the outcome instead, with `comp_dv()`, see
+`vignette("composition-outcome", package = "timecoda")`.
 
 ## Declaring and describing a composition
 
@@ -216,5 +216,8 @@ point), and the red outline marks the zone boundary.
   multi-outcome Goldilocks-zone optimization.
 - `vignette("advanced-models", package = "timecoda")`: multilevel, survival,
   ordinal, robust, and formula-based models.
+- `vignette("composition-outcome", package = "timecoda")`: the composition as
+  the outcome of covariates, with predicted compositions and their differences
+  in minutes.
 - Check each function's help page for full argument lists and runnable
   examples.

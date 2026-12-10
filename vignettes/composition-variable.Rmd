@@ -234,6 +234,10 @@ framework, and future directions. *Kinesiology*, 49, 252-269.
 * `vignette("predicting-reallocations", package = "timecoda")`: estimating the
   effect of moving time between parts.
 
+* `vignette("composition-outcome", package = "timecoda")`: the composition as
+  the outcome of covariates, with predicted compositions and their differences
+  in minutes.
+
 * `vignette("advanced-models", package = "timecoda")`: the other model engines,
   the formula interface, moderation, and the total as a covariate.
 

@@ -18,7 +18,8 @@
 #'
 #' @param x A summary object from a `timecoda` `summary()` method: a
 #'   `summary_compD` (from [summary.compD()]), a `summary_comp_iv` (from
-#'   [summary.comp_iv()]) or a `summary_realloc` (from [summary.realloc()]).
+#'   [summary.comp_iv()]), a `summary_realloc` (from [summary.realloc()]) or
+#'   a `summary_comp_dv` (from [summary.comp_dv()]).
 #' @param digits Number of decimal places in the rendered table: a single
 #'   non-negative whole number. Default `2`.
 #' @param p_flag Significance threshold below which the `summary_realloc`
@@ -43,6 +44,13 @@
 #'       the effect, flagged `*` below `p_flag`, and its confidence interval
 #'       under a column spanner for each `delta`; a `by` grouping or a
 #'       multinomial outcome adds a column).}
+#'     \item{`summary_comp_dv`}{`omnibus` (one row per term, with its
+#'       Pillai's trace, F statistic, degrees of freedom and p-value; for a fit
+#'       with `random`, its joint Wald F, degrees of freedom and p-value) and
+#'       `per_part` (one row per coefficient and one column per part, headed
+#'       "`<label>` vs remaining" with the part's display label, each cell the
+#'       estimate and its confidence interval; a factor with a reference level
+#'       shows it as "Ref").}
 #'   }
 #'
 #' @examplesIf rlang::is_installed("gt")
@@ -58,8 +66,11 @@
 #' r <- predict_realloc(m, delta = c(10, 20, 30), on_invalid = "na")
 #' pub_ready(summary(r))$effects
 #'
-#' @seealso [summary.compD()], [summary.comp_iv()] and [summary.realloc()] for
-#'   the underlying summaries.
+#' dv <- comp_dv(cd, covariates = c("sex", "region", "zbmi"))
+#' pub_ready(summary(dv))$per_part
+#'
+#' @seealso [summary.compD()], [summary.comp_iv()], [summary.realloc()] and
+#'   [summary.comp_dv()] for the underlying summaries.
 #' @export
 pub_ready <- function(x, digits = 2, p_flag = 0.05) {
   if (!(rlang::is_integerish(digits, n = 1, finite = TRUE) && digits >= 0)) {
@@ -74,6 +85,7 @@ pub_ready <- function(x, digits = 2, p_flag = 0.05) {
     summary_compD = tc_pub_ready_compD(x, digits),
     summary_comp_iv = tc_pub_ready_comp_iv(x, digits),
     summary_realloc = tc_pub_ready_realloc(x, digits, p_flag),
+    summary_comp_dv = tc_pub_ready_comp_dv(x, digits),
     cli::cli_abort("No {.fn pub_ready} method yet for {.cls {class(x)[1]}}.")
   )
 }

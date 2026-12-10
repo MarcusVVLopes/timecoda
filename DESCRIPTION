@@ -1,6 +1,6 @@
 Package: timecoda
 Title: Compositional Data Analysis for Time-Use Behaviour Research
-Version: 0.6.1
+Version: 0.6.2
 Authors@R: 
     c(
       person("Marcus V. V.", "Lopes", , "mveber@cheo.on.ca",
@@ -17,8 +17,9 @@ Authors@R:
 Description: Tools for compositional data analysis (CoDA) of time-use behaviour,
     such as the 24-hour composition of sleep, sedentary behaviour, light
     physical activity and moderate-to-vigorous physical activity. A composition
-    is declared once and then modelled as a predictor of an outcome. It enters
-    each model through its isometric log-ratio (ILR) coordinates, computed with
+    is declared once and then modelled as a predictor of an outcome, or as the
+    outcome of covariates in one multivariate linear model. It enters each
+    model through its isometric log-ratio (ILR) coordinates, computed with
     'robCompositions'. The models include linear, generalized linear, Cox
     proportional hazards, ordinal, multinomial and robust linear models, with
     multilevel (mixed) variants. The package estimates the effect of
@@ -61,6 +62,7 @@ Suggests:
     lmerTest,
     MASS,
     mclogit,
+    nlme,
     nnet,
     ordinal,
     pbkrtest,
@@ -76,4 +78,4 @@ Config/testthat/edition: 3
 VignetteBuilder: knitr
 URL: https://marcusvvlopes.github.io/timecoda/, https://github.com/MarcusVVLopes/timecoda
 BugReports: https://github.com/MarcusVVLopes/timecoda/issues
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2

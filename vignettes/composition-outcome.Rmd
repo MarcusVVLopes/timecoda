@@ -1,0 +1,319 @@
+---
+title: "Modelling a composition as the outcome"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Modelling a composition as the outcome}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+# R prints a note when two loaded packages register the same S3 method, as
+# packages loaded with robCompositions do. The note is switched off here.
+Sys.setenv("_R_S3_METHOD_REGISTRATION_NOTE_OVERWRITES_" = "false")
+knitr::opts_chunk$set(
+  collapse = TRUE,
+  comment = "#>",
+  fig.width = 7,
+  fig.height = 5,
+  out.width = "100%"
+)
+```
+
+To estimate how daily time allocation varies across participant characteristics
+or exposures, `comp_dv()` regresses the $D - 1$ pivot ILR coordinates on the
+covariates in a single multivariate linear model (Dumuid et al., 2020). Here we
+model the `timeuse` composition on `sex`, `region` and the BMI z-score (`zbmi`).
+
+```{r load, message = FALSE}
+library(timecoda)
+```
+
+```{r declare}
+cd <- declare_composition(
+  data    = timeuse,
+  parts   = c("MVPA", "LPA", "SB", "SPT"),
+  closure = 1440,
+  units   = "min/day"
+)
+```
+
+## Fitting a model
+
+To adjust each covariate for the others, we name all three in `covariates`:
+
+```{r fit}
+fit <- comp_dv(comp = cd, covariates = c("sex", "region", "zbmi"))
+summary(object = fit)
+```
+
+In the first table, the BMI z-score is strongly associated with how the day is
+spent (Pillai's trace 0.496, $p < 0.001$), whereas sex and region show no
+evidence of an association (both $p > 0.2$). These are type III tests on
+Pillai's (1955) trace (Fox & Weisberg, 2019; Olson, 1974), and none of them
+depends on the order of the parts or on the ILR basis.
+
+In the second table, each part's rows come from one fitted model,
+`lm(cbind(ilr1, ilr2, ilr3) ~ sex + region + zbmi)`, rotated so that the part is
+the first pivot. A higher BMI z-score goes with less MVPA relative to the rest
+of the day, and with relatively more of each of the other three parts. For a
+ratio reading, use `summary(object = fit, ratio = TRUE)`. In that table, each
+unit of `zbmi` multiplies the ratio of MVPA to the geometric mean of the other
+parts by 0.550 (95% CI 0.503 to 0.601). The p-values do not change, and none of
+them is adjusted for multiple comparisons.
+
+## Checking the fit
+
+Because the coordinates form one outcome, we check their residuals as one
+multivariate sample. None of these checks depends on the order of the parts.
+
+```{r check, fig.alt = "Chi-square Q-Q plot of the residuals of the multivariate model: the squared Mahalanobis distances of the 300 residuals against the quantiles of a chi-square distribution with 3 degrees of freedom. The points follow the dashed identity line up to a squared distance of about 5 and lie slightly above it in the upper tail, where the largest distance is close to 19."}
+fit_check(object = fit)
+```
+
+Mardia's (1970) skewness test flags a departure from multivariate normality
+($p < 0.001$), while his kurtosis test does not ($p = 0.290$). In the plot, the
+squared distances follow the dashed line until about 5 and then lie slightly
+above it. Sixteen observations have a robust Mahalanobis distance beyond the
+97.5% chi-square cutoff (Filzmoser & Hron, 2008). To refit without them and
+see whether the tests change, take the rows flagged in `raw$outliers` of the
+returned object.
+
+## Predicting compositions
+
+Log-ratio coefficients have no direct reading in minutes. To express the fit in
+minutes a day, we predict the composition of each region:
+
+```{r composition-region}
+pr_region <- predict_composition(object = fit, covariate = "region")
+pr_region
+```
+
+To compare each region with the first, we pass the same arguments to
+`predict_contrast()`:
+
+```{r contrast-region}
+ct_region <- predict_contrast(object = fit, covariate = "region")
+ct_region
+```
+
+The only difference whose interval excludes zero is LPA in region B, 29.3
+minutes a day more than in region A. The lower limit of its percent interval
+is 0.7%. With no evidence from the type III test of region, and no adjustment
+of these intervals for multiple comparisons, we would not make much of it.
+
+Read the minutes for the size of a difference and the percent for whether a
+part differs at all. The percent difference is the ratio of the two
+predictions minus one. Its interval is computed on the log scale and can
+disagree with the interval in minutes on whether a difference excludes zero.
+
+The reference is region A because it is the first level. To compare with
+region B instead, pass `ref = "B"`. To add every pair of regions, pass
+`pairwise = TRUE`. Other factors are averaged over their levels with equal
+weights, and numeric covariates are held at their mean. To hold a covariate at
+a value of your choice, name it in `at`, as in `at = list(sex = "female")`.
+Without a covariate, `predict_composition(object = fit)` predicts the average
+day, with every covariate held in this way.
+
+For a numeric covariate, the default compares its mean with the value one unit
+above it. Here we compare `zbmi` values of -1, 1 and 2 with 0:
+
+```{r contrast-zbmi}
+ct_zbmi <- predict_contrast(object = fit, covariate = "zbmi", ref = 0,
+                            at = list(zbmi = c(-1, 1, 2)))
+ct_zbmi
+```
+
+MVPA drops by 22.6 minutes a day between `zbmi` -1 and 0, and by 12.7 between 0
+and 1. Because the model is linear in the log-ratios, both steps multiply the
+ratio of MVPA to the geometric mean of the other parts by the same factor, the
+one the summary gives with `ratio = TRUE`. The same factor takes fewer minutes
+away where MVPA is already lower.
+
+## Plotting the predictions
+
+To draw the predictions and the differences, pass each result to `plot()`. The
+figure of the predictions shows each region's predicted minutes beside the
+whole day stacked to 1,440 minutes; the minutes are on a log axis so that MVPA
+and sleep fit in one panel. The figure of the differences shows each part's
+difference from region A in minutes, one panel per part with its own scale:
+
+```{r plot-region, fig.alt = c("Two panels of the predicted composition of regions A, B and C. On the left, the predicted minutes per day of MVPA, LPA, SB and SPT for each region, as points with confidence intervals on a log axis, MVPA near 30 minutes and SB near 680. On the right, one stacked bar per region adding up to 1,440 minutes, with a legend of the four parts.", "Four panels, one per part, of the differences in minutes per day of regions B and C from region A, as points with confidence intervals, each panel with its own y scale and a dashed line at zero. The LPA interval of B against A lies above zero; the other intervals cross it.")}
+plot(x = pr_region)
+plot(x = ct_region)
+```
+
+For a numeric covariate, each part becomes a line with its confidence band,
+and the whole day becomes one stacked area. Here we predict `zbmi` at the four
+values of the table above. The curves are computed at 41 evenly spaced values
+between the smallest and the largest value in the result, and at the result's
+own values:
+
+```{r plot-zbmi, fig.alt = c("Two panels of the predicted composition against zbmi from -1 to 2. On the left, one line per part with its confidence band on a log axis, MVPA falling from about 50 to about 8 minutes per day and SB rising slightly. On the right, the four parts as one stacked area adding up to 1,440 minutes, with a legend of the four parts.", "Four panels, one per part, of the difference in minutes per day from zbmi = 0, against zbmi from -1 to 2, each a line with its confidence band, crossing a dashed line at zero where zbmi is 0. MVPA falls steeply below 0 and less steeply above it, SB rises, SPT falls, and the band of LPA contains zero throughout.")}
+pr_zbmi <- predict_composition(object = fit, covariate = "zbmi",
+                               at = list(zbmi = c(-1, 0, 1, 2)))
+plot(x = pr_zbmi)
+plot(x = ct_zbmi)
+```
+
+The curves pass through the numbers of the table at -1, 0, 1 and 2. MVPA falls
+steeply below `zbmi` 0 and flattens above it, the non-linearity in minutes
+described above. The percent differences are in the table only. To change the
+look of a figure with `ggplot2` and `patchwork`, keep the object that `plot()`
+returns invisibly.
+
+## Publication tables
+
+To tabulate the summary for a manuscript, pass it to `pub_ready()`. It returns
+two tables, `omnibus` for the type III tests and `per_part` for the
+coefficients. The coefficient table has one column per part:
+
+```{r pub-ready, eval = requireNamespace("gt", quietly = TRUE)}
+pub_ready(x = summary(object = fit))$per_part
+```
+
+The p-values are in the `omnibus` table only. To tabulate the ratio reading
+instead, start from `summary(object = fit, ratio = TRUE)`. The results of
+`predict_composition()` and `predict_contrast()` have no `pub_ready()` table.
+
+## Interactions and the formula interface
+
+You can also write the model as a formula, with the `ilr()` marker as its whole
+left-hand side. The marker stands for the composition and may appear nowhere
+else in the formula. Here we add an interaction of sex and `zbmi`:
+
+```{r fit-formula}
+fit_int <- comp_dv(comp = cd, formula = ilr() ~ sex * zbmi + region)
+summary(object = fit_int)$omnibus
+```
+
+The interaction of sex and `zbmi` adds little here (Pillai's trace 0.005,
+$p = 0.693$). The same model can be written as
+`covariates = c("sex * zbmi", "region")`. In a model with an interaction, the
+per-part rows of `sex` give its effect at `zbmi = 0`, and those of `zbmi` its
+effect in females, the reference level of `sex`. The tests of `sex` and `zbmi`
+are read the same way, so the trace of `zbmi`, 0.354, is not comparable with
+the 0.496 of the model without the interaction. The test of the interaction
+does not depend on how `sex` is coded.
+
+When the covariate you compare interacts with another, the predictions are
+averaged over the other covariate's levels, or held at its mean, and a message
+says so. With `fit_int`,
+`predict_contrast(object = fit_int, covariate = "zbmi")` averages over the two
+sexes. To compare `zbmi` within each sex, pass `by = "sex"`.
+
+## Repeated measures and clustered data
+
+The models above take the rows as independent, one composition per
+participant. When the same person is measured more than once, or participants
+are sampled within schools, the compositions of one group are correlated and
+those tests are too optimistic. For such data, name the grouping columns in
+`random`. Each grouping level then gets one random intercept per coordinate,
+with a free covariance matrix, and the residuals of one composition get a free
+covariance matrix of their own. This is the multivariate linear mixed model of
+Miatke et al. (2026), fitted with the `nlme` package.
+
+The `timeuse_waves` data hold the simulated compositions of 240 children in 20
+schools, each measured at up to three waves. To give each child a random
+intercept, we pass `random = "id"`:
+
+```{r fit-waves, eval = requireNamespace("nlme", quietly = TRUE)}
+cw <- declare_composition(
+  data    = timeuse_waves,
+  parts   = c("MVPA", "LPA", "SB", "SPT"),
+  closure = 1440,
+  units   = "min/day"
+)
+fit_w <- comp_dv(comp = cw, covariates = c("wave", "sex", "zbmi"),
+                 random = "id")
+summary(object = fit_w)
+```
+
+All three covariates are associated with the composition, wave most clearly
+($F = 18.1$ on 6 and 1696 degrees of freedom). The denominator degrees of
+freedom are one number from `nlme`, close to the number of stacked rows,
+whether a covariate varies within a child, as `wave` does, or only between
+children, as `sex` and `zbmi` do. The tests and the intervals are therefore
+close to large-sample ones. That suits 240 children but is too generous when
+a level has few groups. In the last lines, 62.7% of the composition's total
+variance lies between children and 37.3% within them. Like the tests, these
+shares do not depend on the order of the parts.
+
+Predictions and contrasts take the same arguments as for the linear fit. Here
+we compare each wave with the first:
+
+```{r contrast-waves, eval = requireNamespace("nlme", quietly = TRUE)}
+predict_contrast(object = fit_w, covariate = "wave")
+```
+
+By the third wave, the children spend 70.8 more minutes a day in SB than at the
+first, taken from sleep and LPA.
+
+For children within schools, name the levels outermost first. This fit takes
+about ten seconds:
+
+```{r fit-schools, eval = requireNamespace("nlme", quietly = TRUE)}
+fit_s <- comp_dv(comp = cw, covariates = c("wave", "sex", "zbmi"),
+                 random = c("school", "id"))
+summary(object = fit_s)$variance_share
+```
+
+Now 10.7% of the total variance lies between schools, and the share between
+children falls to 52.1% (62.7% in the model with children only).
+
+To check a multilevel fit, pass it to `fit_check()` as before. The checks of
+the linear fit are applied to the residuals within each composition, and again
+to the estimated random intercepts of each grouping level, one row per group.
+The estimated intercepts are shrunk towards zero, so their checks find gross
+departures and outlying groups only.
+
+The model has random intercepts only, with no random slopes, and its levels
+must be nested: each child belongs to one school. The residual covariance
+matrix is the same at every occasion, and the compositions of one child are
+correlated only through the child's random intercepts, with no serial
+correlation between waves. If the change over time varies between children, or
+close waves are more alike than distant ones, the model does not represent it.
+
+With few groups, such as a handful of schools, the fit can end on the boundary,
+with a correlation of +1 or -1 or a variance near zero. `nlme` returns such a
+fit without a warning, and `print(x = fit_s)` shows the estimated standard
+deviations and correlations. In that case, enter the grouping as a factor
+covariate instead, as in `covariates = c("wave", "sex", "zbmi", "school")`,
+and keep `random` for the level with many groups.
+
+## References
+
+Dumuid, D., Pedišić, Ž., Palarea-Albaladejo, J., Martín-Fernández, J. A.,
+Hron, K., & Olds, T. (2020). Compositional data analysis in time-use
+epidemiology: What, why, how. *International Journal of Environmental Research
+and Public Health*, 17, 2220.
+
+Filzmoser, P., & Hron, K. (2008). Outlier detection for compositional data
+using robust methods. *Mathematical Geosciences*, 40, 233-248.
+
+Fox, J., & Weisberg, S. (2019). *An R companion to applied regression* (3rd
+ed.). Sage.
+
+Mardia, K. V. (1970). Measures of multivariate skewness and kurtosis with
+applications. *Biometrika*, 57, 519-530.
+
+Miatke, A., Stanford, T., Olds, T., Fraysse, F., Maher, C., Martín-Fernández,
+J. A., & Dumuid, D. (2026). When the outcome is compositional: A method for
+conducting compositional response linear mixed models for physical activity,
+sedentary behaviour and sleep research. *PLOS ONE*, 21, e0340373.
+
+Olson, C. L. (1974). Comparative robustness of six tests in multivariate
+analysis of variance. *Journal of the American Statistical Association*, 69,
+894-908.
+
+Pillai, K. C. S. (1955). Some new test criteria in multivariate analysis.
+*The Annals of Mathematical Statistics*, 26, 117-121.
+
+## See also
+
+- `vignette("composition-variable", package = "timecoda")`: declaring and
+  describing the composition that `comp_dv()` takes as input.
+- `vignette("composition-predictor", package = "timecoda")`: the reverse
+  direction, with the composition as the predictor of an outcome.
+- `vignette("timecoda", package = "timecoda")`: the whole workflow in one
+  analysis.

@@ -1,4 +1,4 @@
-# Module: formula interface for comp_iv().
+# Module: formula interface for comp_iv() and comp_dv().
 #
 # Advanced users can specify the model as a `formula` instead of discrete
 # arguments; it is fitted as written, so interactions, non-linear terms and
@@ -7,16 +7,24 @@
 # expands into the scalar pivot coordinates `ilr1 ... ilr{D-1}` (what emmeans
 # `at = list(ilr1 = ...)` and the per-part rotations need): inside the formula
 # operators it becomes the sum `(ilr1 + ... + ilr{D-1})`, and inside any other
-# call it is distributed, one copy of the call per coordinate.
+# call it is distributed, one copy of the call per coordinate. In a comp_dv()
+# formula `ilr()` is the whole left-hand side and is not parsed here:
+# comp_dv() replaces it with the matrix of the coordinates.
 
-#' Composition marker for `comp_iv()` formulas
+#' Composition marker for `comp_iv()` and `comp_dv()` formulas
 #'
-#' A marker, valid only inside a `formula` passed to [comp_iv()], that stands
-#' for the whole composition: the pivot isometric log-ratio (ILR) coordinates
-#' `ilr1, ..., ilr{D-1}`. The formula parser expands it before the model is
-#' fitted, and calling `ilr()` directly is an error.
+#' A marker, valid only inside a `formula` passed to [comp_iv()] or
+#' [comp_dv()], that stands for the whole composition: the pivot isometric
+#' log-ratio (ILR) coordinates `ilr1, ..., ilr{D-1}`. The formula parser
+#' expands it before the model is fitted, and calling `ilr()` directly is an
+#' error.
 #'
-#' @details A [comp_iv()] formula is fitted as written once `ilr()` is
+#' @details In a [comp_dv()] formula the composition is the outcome, so
+#'   `ilr()` is the whole left-hand side, as in `ilr() ~ sex + zbmi`, and may
+#'   not appear on the right. The rest of this section is about [comp_iv()],
+#'   where the composition is a predictor.
+#'
+#'   A [comp_iv()] formula is fitted as written once `ilr()` is
 #'   expanded, by one of two rules that depend on where the marker sits. No
 #'   composition term is refused; only `ilr()` with arguments is an error.
 #'
@@ -60,13 +68,16 @@
 #' # A full quadratic in the composition, which does not depend on the
 #' # part order
 #' comp_iv(cd, zbmi ~ ilr()^2 + I(ilr()^2) + sex, model = "lm")
+#' # The composition as the outcome
+#' comp_dv(cd, formula = ilr() ~ sex * zbmi)
 #'
-#' @seealso [comp_iv()], whose `formula` argument accepts this marker.
+#' @seealso [comp_iv()] and [comp_dv()], whose `formula` argument accepts this
+#'   marker.
 #' @export
 ilr <- function() {
   cli::cli_abort(c(
-    "{.fn ilr} is only valid inside a {.fn comp_iv} formula.",
-    "i" = "It marks where the composition enters the model and is expanded to {.code ilr1 + ... + ilr(D-1)} internally."
+    "{.fn ilr} is only valid inside a {.fn comp_iv} or {.fn comp_dv} formula.",
+    "i" = "It marks where the composition enters the model, as predictors in {.fn comp_iv} or as the outcome in {.fn comp_dv}."
   ))
 }
 

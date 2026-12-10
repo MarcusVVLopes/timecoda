@@ -3,14 +3,17 @@
 \name{fit_check}
 \alias{fit_check}
 \alias{fit_check.comp_iv}
+\alias{fit_check.comp_dv}
 \title{Check the goodness of fit of a composition model}
 \usage{
 fit_check(object, plot = TRUE, ...)
 
 \method{fit_check}{comp_iv}(object, plot = TRUE, ...)
+
+\method{fit_check}{comp_dv}(object, plot = TRUE, ...)
 }
 \arguments{
-\item{object}{A \code{comp_iv} object.}
+\item{object}{A \code{comp_iv} or \code{comp_dv} object.}
 
 \item{plot}{Logical; if \code{TRUE} (default), draw the backend's diagnostic
 plot(s) and print the report. The tidy results are returned either way.
@@ -31,26 +34,40 @@ Invisibly, a \code{fit_check} object: a list with
 \item{\code{raw}}{the backend object: the \pkg{DHARMa} simulation, the
 \code{\link[survival:cox.zph]{survival::cox.zph()}} result, a list of the surrogate residuals and
 the \code{\link[ordinal:nominal_test]{ordinal::nominal_test()}} table (\code{clm}), or the robustness
-weights (\code{lmrob}, \code{rlmer}). It is \code{NULL} for \code{clmm}, \code{mblogit} and
-\code{coxme} fits. The diagnostic plot is drawn as a side effect of
-\code{plot = TRUE} and is not returned; \code{plot(x$raw)} re-draws it for the
-\pkg{DHARMa} and \code{cox.zph} backends only.}
+weights (\code{lmrob}, \code{rlmer}). For a \code{\link[=comp_dv]{comp_dv()}} fit it is a list of
+the residual matrix (\code{residuals}), the outlier table (\code{outliers},
+with columns \code{.row}, \code{distance}, \code{limit} and \code{is_outlier}; \code{NULL}
+when the row is left out) and the points of the Q-Q plot (\code{qq}, with
+columns \code{.row}, \code{distance2} and \code{expected}; \code{NULL} when the plot is
+left out). With \code{random}, it also holds \code{levels}, one list per
+grouping level with the matrix of estimated random intercepts
+(\code{intercepts}) and the tables \code{outliers} and \code{qq}, with the group's
+label, \code{.group}, in place of \code{.row} (\code{NULL} for a level left out).
+It is \code{NULL} for \code{clmm}, \code{mblogit} and \code{coxme} fits. The
+diagnostic plot is drawn as a side effect of \code{plot = TRUE} and is not
+returned; \code{plot(x$raw)} re-draws it for the \pkg{DHARMa} and
+\code{cox.zph} backends only.}
 \item{\code{note}}{an explanatory note, or \code{NULL}.}
 \item{\code{backend}}{the backend used: \code{"dharma"}, \code{"coxzph"},
-\code{"ordinal"}, \code{"robust"}, \code{"robust_mixed"} or \code{"limited"}.}
-\item{\code{model_type}}{the model class.}
-\item{\code{convergence}}{the fit's convergence state as \code{\link[=comp_iv]{comp_iv()}} stores
-it: a one-row tibble with \code{converged} (\code{TRUE}, \code{FALSE}, or \code{NA} when
-the backend reports none), \code{singular} and \code{n_warnings} (the number of
-backend warnings captured at fit time).}
+\code{"ordinal"}, \code{"robust"}, \code{"robust_mixed"}, \code{"limited"}, \code{"mlm"} or
+\code{"nlme"} (a \code{\link[=comp_dv]{comp_dv()}} fit with \code{random}).}
+\item{\code{model_type}}{the model class, \code{"mlm"} for a \code{\link[=comp_dv]{comp_dv()}} fit,
+\code{"lme"} for one with \code{random}.}
+\item{\code{convergence}}{for a \code{\link[=comp_iv]{comp_iv()}} fit, the fit's convergence
+state as \code{\link[=comp_iv]{comp_iv()}} stores it: a one-row tibble with \code{converged}
+(\code{TRUE}, \code{FALSE}, or \code{NA} when the backend reports none), \code{singular}
+and \code{n_warnings} (the number of backend warnings captured at fit
+time). It is \code{NULL} for a \code{\link[=comp_dv]{comp_dv()}} fit.}
+\item{\code{label}}{for a \code{\link[=comp_dv]{comp_dv()}} fit only, the model's name in the
+header of the printed report.}
 }
 }
 \description{
-Runs residual and goodness-of-fit diagnostics on a fitted \code{\link[=comp_iv]{comp_iv()}} model,
-with the diagnostic backend chosen from the model class. Returns a
-\code{fit_check} list holding a tidy tibble of test statistics and the raw
-backend object. With \code{plot = TRUE} it also draws the backend's diagnostic
-plot and prints the report.
+Runs residual and goodness-of-fit diagnostics on a fitted \code{\link[=comp_iv]{comp_iv()}} or
+\code{\link[=comp_dv]{comp_dv()}} model, with the diagnostic backend chosen from the model class.
+Returns a \code{fit_check} list holding a tidy tibble of test statistics and the
+raw backend object. With \code{plot = TRUE} it also draws the backend's
+diagnostic plot and prints the report.
 }
 \details{
 The backend follows the model class:
@@ -80,13 +97,40 @@ freedom in the AIC. For an \code{mblogit} fit with a random effect, the
 convergence line shows \pkg{mclogit}'s own flag, which can read as
 converged although the inner iterations warned. The log-likelihood
 row is \code{NA}.}
+\item{\code{comp_dv} (multivariate \code{lm})}{checks of the residuals as one
+multivariate sample: Mardia's (1970) skewness and kurtosis tests of
+multivariate normality, and the number of multivariate outliers. Below
+20 observations the skewness statistic carries Mardia's (1974)
+small-sample correction. The outliers are the observations whose
+robust Mahalanobis distance, computed by \code{\link[robCompositions:outCoDa]{robCompositions::outCoDa()}}
+on the residuals (Filzmoser and Hron 2008), exceeds
+\code{sqrt(qchisq(0.975, D - 1))}. That search is random; it runs under a
+fixed seed (123) and then restores the session's random state, so the
+count repeats from call to call. The plot is one chi-square Q-Q plot:
+the residuals' squared Mahalanobis distances against their expected
+values under multivariate normality. None of these depends on the
+order of the parts, and no test or plot is made per part. When the
+residual covariance is singular (fewer residual degrees of freedom
+than parts minus one), the Mardia rows and the plot are left out with
+a note, and the outlier row likewise when the robust distances cannot
+be computed.}
+\item{\code{comp_dv} with \code{random} (\pkg{nlme})}{the same checks, first on
+the raw residuals within each composition (one row per composition),
+then on the estimated random intercepts of each grouping level (one
+row per group), with one Q-Q plot each. A level with fewer groups than
+parts is left out with a note, and its outlier row below
+\code{2 * (D - 1)} groups. The estimated random intercepts are shrunk
+towards zero, the more so in small groups, so their spread is smaller
+than that of the true group effects, and the tests on them are
+approximate.}
 }
-The header of the printed report carries one line on the fit's convergence
-(\code{Convergence: converged} or \verb{Convergence: NOT converged}) with the number
-of backend warnings captured at fit time. The line is left out when the
-backend reports no convergence state (\code{lm}, \code{cox} and \code{coxme} fits). The
-same state is returned in the \code{convergence} element and has no row in
-\code{tests}.
+For a \code{\link[=comp_iv]{comp_iv()}} fit, the header of the printed report carries one line
+on the fit's convergence (\code{Convergence: converged} or
+\verb{Convergence: NOT converged}) with the number of backend warnings
+captured at fit time. The line is left out when the backend reports no
+convergence state (\code{lm}, \code{cox} and \code{coxme} fits, and every \code{\link[=comp_dv]{comp_dv()}}
+fit). The same state is returned in the \code{convergence} element and has no
+row in \code{tests}.
 
 \pkg{DHARMa}, \pkg{sure} (with \pkg{tinyplot} for its plots) and
 \pkg{robustlmm} are optional (Suggests) and checked at call time.
@@ -100,6 +144,10 @@ if (requireNamespace("DHARMa", quietly = TRUE)) {
   fc$tests
 }
 
+# A composition as the outcome
+dv <- comp_dv(cd, covariates = c("sex", "zbmi"))
+fit_check(dv, plot = FALSE)$tests
+
 }
 \references{
 Christensen, R. H. B. ordinal: Regression models for ordinal data. R
@@ -109,6 +157,10 @@ package. \url{https://CRAN.R-project.org/package=ordinal}
 Dunn, P. K., & Smyth, G. K. (1996). Randomized quantile residuals.
 \emph{Journal of Computational and Graphical Statistics}, 5(3), 236-244.
 \doi{10.1080/10618600.1996.10474708}
+
+Filzmoser, P., & Hron, K. (2008). Outlier detection for compositional data
+using robust methods. \emph{Mathematical Geosciences}, 40, 233-248.
+\doi{10.1007/s11004-007-9141-5}
 
 Grambsch, P. M., & Therneau, T. M. (1994). Proportional hazards tests and
 diagnostics based on weighted residuals. \emph{Biometrika}, 81(3), 515-526.
@@ -133,10 +185,17 @@ regression models: A surrogate approach. \emph{Journal of the American
 Statistical Association}, 113(522), 845-854.
 \doi{10.1080/01621459.2017.1292915}
 
+Mardia, K. V. (1970). Measures of multivariate skewness and kurtosis with
+applications. \emph{Biometrika}, 57(3), 519-530. \doi{10.1093/biomet/57.3.519}
+
+Mardia, K. V. (1974). Applications of some measures of multivariate
+skewness and kurtosis in testing normality and robustness studies.
+\emph{Sankhya B}, 36(2), 115-128.
+
 Yohai, V. J. (1987). High breakdown-point and high efficiency robust
 estimates for regression. \emph{The Annals of Statistics}, 15(2), 642-656.
 \doi{10.1214/aos/1176350366}
 }
 \seealso{
-\code{\link[=comp_iv]{comp_iv()}}, the model object this diagnoses.
+\code{\link[=comp_iv]{comp_iv()}} and \code{\link[=comp_dv]{comp_dv()}}, the model objects this diagnoses.
 }

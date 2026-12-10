@@ -420,5 +420,8 @@ for regression. *The Annals of Statistics*, 15, 642-656.
   estimates, schemes, reference days, publication tables, and transfer curves.
 - `vignette("optimal-composition", package = "timecoda")`: searching for the
   Goldilocks zone.
+- `vignette("composition-outcome", package = "timecoda")`: the composition as
+  the outcome of covariates, with predicted compositions and their differences
+  in minutes.
 - `vignette("timecoda", package = "timecoda")`: the whole workflow in one
   analysis.
